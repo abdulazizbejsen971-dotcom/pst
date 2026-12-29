@@ -5,7 +5,7 @@
    node pst.js prices проект.json ответ.json              принять найденные цены и проверить товары
    node pst.js price проект.json прайс.xlsx               взять цены из прайса поставщика
    node pst.js pick проект.json 3 "Поставщик"|2500        сменить поставщика или вписать свою цену
-   node pst.js report проект.json -o закупка.xlsx [--markup 15] [--vat 16]     для себя: цены, поставщики, сравнение
+   node pst.js report проект.json -o закупка.xlsx [--markup 15] [--vat 16] [--work "Монтаж=30%"]     для себя: цены, поставщики, сравнение
    node pst.js offer проект.json -o КП.xlsx [--data реквизиты.json]            для заказчика: без поставщиков и наценки
      имя файла с .pdf вместо .xlsx даст PDF
      поля реквизитов: company bin address phone email post boss client object number valid pay delivery note */
@@ -106,6 +106,14 @@ const table = (S) => {
       S = js(a[0]);
     if (mk !== null) S.markup = mk;
     if (vat !== null) S.vat = vat;
+    const wk = opt('--work', ''); // «Монтаж=150000; Пусконаладка=10%»
+    if (wk)
+      S.works = wk.split(';').map((x) => {
+        const [n, v = ''] = x.split('='),
+          p = P.num(v.replace('%', ''));
+        if (!(p > 0)) throw new Error('Работа пишется так: --work "Монтаж=150000" или --work "Монтаж=30%"');
+        return { name: n.trim(), unit: v.includes('%') ? '%' : 'усл.', qty: 1, price: p };
+      });
     if (data) S.co = { ...S.co, ...js(data) };
     put(a[0], S);
     fs.writeFileSync(out, X[cmd === 'offer' ? 'offer' : 'purchase'](S.items, { ...S, date: day, pdf: /\.pdf$/i.test(out) }));

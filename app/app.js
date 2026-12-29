@@ -16,7 +16,7 @@
   const money = (x) => (x === null ? '' : x.toLocaleString('ru-RU', { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' ₸'),
     ru = (x) => String(x).replace('.', ','),
     today = () => new Date().toLocaleDateString('ru-RU');
-  let S = { items: [], title: '', city: 'Алматы', markup: 0, vat: 0, skipped: [], co: {} },
+  let S = { items: [], title: '', city: 'Алматы', markup: 0, vat: 0, works: [], skipped: [], co: {} },
     open = new Set(),
     filter = '',
     ai = null,
@@ -84,7 +84,7 @@
   }
   function start(r, title) {
     if (!r.items.length) return say('Позиций с количеством нет. Нужны столбцы «Наименование» и «Кол.» или строки вида «Кабель ВВГнг 3х2,5 100 м».', 1);
-    S = { ...S, items: r.items, title: title || 'Спецификация', skipped: r.skipped || [] };
+    S = { ...S, items: r.items, title: title || 'Спецификация', skipped: r.skipped || [], works: [] };
     open.clear();
     filter = '';
     show();
@@ -103,13 +103,57 @@
     $('fTitle').value = S.title;
     $('fCity').value = S.city;
     list();
+    calc();
     totals();
+  }
+  /* Расчёт для заказчика: поля строятся один раз, суммы обновляет totals() */
+  const UN = [['усл.', 'всего'], ['м', 'м'], ['шт', 'шт'], ['м²', 'м²'], ['ч', 'часы'], ['%', '%']];
+  function calc() {
+    $('cMk').value = S.markup ? ru(S.markup) : '0';
+    $('cVatOn').checked = S.vat > 0;
+    $('cVat').value = ru(S.vat || 16);
+    const B = $('cW');
+    B.textContent = '';
+    for (const w of S.works || []) {
+      const num = (k, label) => {
+        const i = el('input', { className: 'in num', value: w[k] ? ru(w[k]) : '', inputMode: 'decimal', ariaLabel: label, placeholder: k === 'qty' ? 'кол.' : w.unit === '%' ? 'от материалов' : 'цена, ₸' });
+        i.oninput = () => {
+          const v = P.num(i.value || '0');
+          w[k] = v !== null && v >= 0 ? v : 0;
+          totals();
+        };
+        return i;
+      };
+      const nm = el('input', { className: 'in', value: w.name, ariaLabel: 'Название работы', placeholder: 'Монтаж' }),
+        un = el('select', { className: 'in', ariaLabel: 'Как считать' }, ...UN.map(([v, t]) => el('option', { value: v, textContent: t }))),
+        q = num('qty', 'Количество');
+      un.value = w.unit;
+      q.style.visibility = w.unit === '%' || w.unit === 'усл.' ? 'hidden' : '';
+      nm.oninput = () => ((w.name = nm.value), save());
+      un.onchange = () => {
+        w.unit = un.value;
+        if (w.unit === '%' || w.unit === 'усл.') w.qty = 1;
+        calc();
+        totals();
+        $('cW').children[S.works.indexOf(w)].querySelector('select').focus();
+      };
+      B.append(el('div', { className: 'wk' }, nm, q, un, num('price', w.unit === '%' ? 'Процент от материалов' : 'Цена'), el('b', { className: 'num' }), el('button', { type: 'button', className: 'x', textContent: '×', ariaLabel: 'Удалить работу', onclick: () => (S.works.splice(S.works.indexOf(w), 1), calc(), totals(), $('bWork').focus()) })));
+    }
   }
   function totals() {
     const t = P.totals(S.items, S),
       no = t.c['реши'] + t.c['нет цены'];
+    $('cBuy').textContent = money(t.buy);
+    $('cMkS').textContent = t.sell - t.buy ? money(P.r2(t.sell - t.buy)) : '';
+    (S.works || []).forEach((w, i) => {
+      const r = P.works({ works: [w] }, t.sell)[0];
+      $('cW').children[i].querySelector('b').textContent = r ? money(r.sum) : 'нет цены';
+    });
+    $('cVatP').hidden = !S.vat && !$('cVatOn').checked;
+    $('cVatS').textContent = S.vat ? money(t.vat) : '';
+    $('cAll').textContent = money(t.all);
     $('totV').textContent = money(t.buy);
-    $('totS').textContent = [S.markup || S.vat ? `Заказчику ${money(t.all)}` : '', no ? `Без цены: ${no}` : ''].filter(Boolean).join('. ');
+    $('totS').textContent = [t.all !== t.buy ? `Заказчику ${money(t.all)}` : '', no ? `Без цены: ${no}` : ''].filter(Boolean).join('. ');
     const L = $('flt');
     L.textContent = '';
     for (const [k, n, w] of [['', t.n, 'Все'], ['реши', t.c['реши'] + t.c['проверь'], 'Выбрать поставщика'], ['нет цены', t.c['нет цены'], 'Нет цены']])
@@ -359,14 +403,14 @@
   };
   $('bDemo').onclick = () => {
     const d = JSON.parse(JSON.stringify(self.PSTDemo));
-    S = { ...S, ...d, skipped: [] };
+    S = { ...S, ...d, skipped: [], works: [] };
     show();
     say('Цены примера взяты с сайтов поставщиков 30.12.2026.');
   };
   $('bNew').onclick = () => {
     if (stop) stop.abort();
     const old = S;
-    S = { ...S, items: [], skipped: [] };
+    S = { ...S, items: [], skipped: [], works: [] };
     show();
     say('');
     save();
@@ -402,8 +446,6 @@
     ['object', 'Объект', 1],
     ['number', 'Номер'],
     ['valid', 'Срок действия', 0, 'до 15.01.2027'],
-    ['markup', 'Наценка, %'],
-    ['vat', 'НДС сверху, %'],
     ['pay', 'Оплата', 1, 'предоплата 50 %, остаток после поставки'],
     ['delivery', 'Поставка', 1, '5 рабочих дней после оплаты'],
     ['note', 'Примечание', 1],
@@ -437,17 +479,8 @@
         f.append(el('h3', { textContent: k }));
         continue;
       }
-      const n = k === 'markup' || k === 'vat',
-        i = el('input', { className: 'in' + (n ? ' num' : ''), id: 'kp-' + k, value: n ? ru(S[k]) : S.co[k] || '', placeholder: ph || '', ...(n ? { inputMode: 'decimal' } : {}) });
-      i.oninput = () => {
-        if (n) {
-          const v = P.num(i.value || '0');
-          if (v !== null && v >= 0 && v <= (k === 'vat' ? 50 : 500)) S[k] = v;
-          kpSum();
-          totals();
-        } else S.co[k] = i.value.trim();
-        save();
-      };
+      const i = el('input', { className: 'in', id: 'kp-' + k, value: S.co[k] || '', placeholder: ph || '' });
+      i.oninput = () => ((S.co[k] = i.value.trim()), save());
       f.append(el('label', { className: wide ? 'x' : '' }, t, i));
     }
     kpSum();
@@ -512,6 +545,30 @@
     const x = $('list').lastChild.querySelector('.nmx');
     x.focus();
     x.select();
+  };
+  $('bCalc').onclick = () => {
+    $('calc').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    $('cMk').focus({ preventScroll: true });
+  };
+  const rate = (id, k, max) =>
+    ($(id).oninput = () => {
+      const v = P.num($(id).value || '0');
+      if (v === null || v < 0 || v > max) return;
+      S[k] = v;
+      totals();
+    });
+  rate('cMk', 'markup', 500);
+  rate('cVat', 'vat', 50);
+  $('cVatOn').onchange = (e) => {
+    S.vat = e.target.checked ? P.num($('cVat').value) || 16 : 0;
+    if (S.vat) $('cVat').value = ru(S.vat);
+    totals();
+  };
+  $('bWork').onclick = () => {
+    (S.works = S.works || []).push({ name: 'Монтаж', unit: 'усл.', qty: 1, price: 0 });
+    calc();
+    totals();
+    $('cW').lastChild.querySelectorAll('input')[2].focus();
   };
   $('dNo').onclick = () => $('dlg').close();
   $('fTitle').onchange = (e) => ((S.title = e.target.value.trim()), save());

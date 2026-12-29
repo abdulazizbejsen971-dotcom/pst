@@ -55,7 +55,7 @@ const QTY = [1, 1, 3, 4, 9, 118, 187.5, 20, 25, 14, 1200, 12];
     eq(P.totals(items).buy, 70035);
     items[0].pick = 1;
     items[1].own = 1500.5;
-    eq(P.totals(items, { markup: 10, vat: 16 }), { buy: 84501.5, sell: 92951.65, vat: 14872.26, all: 107823.91, c: { ок: 1, своя: 1, проверь: 0, реши: 0, 'нет цены': 0 }, n: 2 });
+    eq(P.totals(items, { markup: 10, vat: 16 }), { buy: 84501.5, sell: 92951.65, work: 0, net: 92951.65, vat: 14872.26, all: 107823.91, c: { ок: 1, своя: 1, проверь: 0, реши: 0, 'нет цены': 0 }, n: 2 });
     eq((() => { try { P.readAnswer('нет ничего'); } catch (e) { return e.message; } })(), 'В ответе нет цен в нужном виде');
   });
   await T('прайс поставщика', () => {
@@ -100,6 +100,20 @@ const QTY = [1, 1, 3, 4, 9, 118, 187.5, 20, 25, 14, 1200, 12];
     for (const w of ['632 442,00', 'Energy Project', 'Все предложения']) if (!z.includes(w)) throw new Error('нет в закупке: ' + w);
     const big = Array.from({ length: 300 }, (_, i) => ({ ...items[0], n: i + 1 }));
     if (!(await text(X.offer(big, o))).includes('300')) throw new Error('большой список обрезан');
+  });
+  await T('округление половины тиына вверх', () => eq([1.005, 1.075, 8.345, 100.115 * 3, 70.35 * 1.15, -1.005, 0].map(P.r2), [1.01, 1.08, 8.35, 300.35, 80.9, -1.01, 0]));
+  await T('монтаж и НДС: сумма, процент, Excel', async () => {
+    const items = P.fromText('Кабель ВВГнг(А)-LS 3х2,5 100 м').items;
+    items[0].own = 1000;
+    const o = { markup: 10, vat: 16, works: [{ name: 'Прокладка', unit: 'м', qty: 100, price: 500 }, { name: 'Пусконаладка', unit: '%', qty: 1, price: 30 }, { name: 'Пустая', unit: 'усл.', qty: 1, price: 0 }] },
+      t = P.totals(items, o);
+    eq([t.buy, t.sell, t.work, t.net, t.vat, t.all], [100000, 110000, 83000, 193000, 30880, 223880]);
+    const k = (await F.xlsx(X.offer(items, o)))[0].rows,
+      z = (await F.xlsx(X.purchase(items, o)))[0].rows,
+      v = (n) => k.find((r) => r[3] === n)[5];
+    eq([v('Материалы'), v('Работы'), v('Сумма'), v('НДС'), v('Итого с НДС')], [110000, 83000, 193000, 30880, 223880]);
+    if (k.some((r) => r.includes('Пустая'))) throw new Error('работа без цены попала в КП');
+    eq(z.find((r) => r[1] === 'Материалы и работы')[10], 193000);
   });
   await T('испорченные файлы дают понятную ошибку', async () => {
     const b = fs.readFileSync(path.join(__dirname, 'files', 'spec.xlsx'));

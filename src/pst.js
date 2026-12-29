@@ -4,7 +4,7 @@
   else root.PST = f();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const version = '1.2.0';
+  const version = '1.3.0';
   /* ── Текст ── */
   const clean = (s) => String(s ?? '').replace(/[\u00a0\u2007\u202f\s]+/g, ' ').trim();
   const LOOK = { a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', k: 'к', m: 'м', o: 'о', p: 'р', t: 'т', x: 'х', y: 'у' };
@@ -472,7 +472,19 @@
   const priceOf = (it) => (it.own > 0 ? it.own : it.pick >= 0 && it.offers && it.offers[it.pick] ? it.offers[it.pick].price : null);
   const status = (it) =>
     it.own > 0 ? 'своя' : it.pick >= 0 ? (it.offers[it.pick].v === 'ok' ? 'ок' : 'проверь') : (it.offers || []).some((o) => o.v === 'doubt') ? 'реши' : 'нет цены';
-  const r2 = (x) => Math.round((x + Number.EPSILON) * 100) / 100;
+  /* До тиына, половина вверх, как в Excel: 15 значащих цифр убирают двоичный хвост вида 1,00499999 */
+  const r2 = (x) => (Math.sign(x) * Math.round(+(Math.abs(x) * 100).toPrecision(15))) / 100;
+  /* Работы: { name, unit, qty, price }. unit «%» значит процент от материалов для заказчика. Без цены строка не считается */
+  function works(o, sell) {
+    return (o.works || [])
+      .filter((w) => w && w.price > 0 && (w.unit === '%' || w.qty > 0))
+      .map((w) => {
+        const pct = w.unit === '%',
+          price = pct ? r2((sell * w.price) / 100) : w.price,
+          qty = pct ? 1 : w.qty;
+        return { name: (w.name || '').trim() || 'Монтаж', unit: pct ? 'усл.' : w.unit || 'усл.', qty, price, pct: pct ? w.price : 0, sum: r2(price * qty) };
+      });
+  }
   function totals(items, o = {}) {
     const mk = 1 + (o.markup || 0) / 100;
     let buy = 0,
@@ -485,8 +497,10 @@
       buy = r2(buy + r2(p * it.qty));
       sell = r2(sell + r2(r2(p * mk) * it.qty));
     }
-    const vat = r2((sell * (o.vat || 0)) / 100);
-    return { buy, sell, vat, all: r2(sell + vat), c, n: items.length };
+    const work = works(o, sell).reduce((a, w) => r2(a + w.sum), 0),
+      net = r2(sell + work),
+      vat = r2((net * (o.vat || 0)) / 100);
+    return { buy, sell, work, net, vat, all: r2(net + vat), c, n: items.length };
   }
   /* кто закрывает больше всего позиций */
   function sellers(items) {
@@ -572,5 +586,5 @@ ${items.map((it) => `${it.n}. ${it.full}, нужно ${String(it.qty).replace('.
   }
   const letter = (items) => `Здравствуйте! Просим сообщить цену с НДС, наличие и срок поставки:\n${items.map((it, i) => `${i + 1}. ${it.full}: ${String(it.qty).replace('.', ',')} ${it.unit}`).join('\n')}\nСпасибо!`;
 
-  return { version, clean, norm, num, unit, attrs, match, fromRows, fromText, offer, setOffers, copper, repick, priceOf, status, totals, sellers, fromPrice, ask, readAnswer, applyAnswer, letter, host, r2 };
+  return { version, clean, norm, num, unit, attrs, match, fromRows, fromText, offer, setOffers, copper, repick, priceOf, status, works, totals, sellers, fromPrice, ask, readAnswer, applyAnswer, letter, host, r2 };
 });

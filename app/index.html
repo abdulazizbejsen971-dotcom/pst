@@ -24,7 +24,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <body>
 <style>
 .top{display:flex;align-items:center;gap:8px;padding:8px 20px;min-height:60px}.top h1{font-size:18px;font-weight:600;margin:0}.top .sp{flex:1}
-.wd{white-space:pre}@media(max-width:480px){.wd{display:none}}.ar{width:44px;padding:0;display:grid;place-items:center}.pop{position:relative}.pop>div{position:absolute;right:0;top:calc(100% + 6px);z-index:9;width:min(330px,calc(100vw - 32px));background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px #0002;padding:6px}
+.wd{white-space:pre}@media(max-width:480px){.wd{display:none}}.ar{width:44px;padding:0;display:grid;place-items:center}.pop{position:relative;flex:none}@media(max-width:370px){.top{gap:4px!important}#bNew{margin-right:2px!important}}.pop>div{position:absolute;right:0;top:calc(100% + 6px);z-index:9;width:min(330px,calc(100vw - 32px));background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px #0002;padding:6px}
 .pop>div>button,.pop>div>label.i{display:block;width:100%;text-align:left;border:0;background:none;border-radius:5px;padding:10px 12px;min-height:44px;cursor:pointer;font-size:15px}.pop>div>button:hover,.pop>div>label.i:hover{background:var(--soft)}.pop small{display:block;color:var(--dim);font-size:13.5px}
 .pop .f{display:block;padding:8px 12px;font-size:14px;color:var(--dim)}.pop .f .in{color:var(--ink);margin-top:4px}
 </style>
@@ -54,7 +54,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 </style>
 <section id="work" hidden>
   <div class="w"><input class="in" id="fTitle" aria-label="Название"></div>
-  <div class="w" id="sum"><div id="tot"><span id="totL">Закупка</span><b class="num" id="totV">0 ₸</b><span id="totS"></span></div>
+  <div class="w" id="sum"><div id="tot"><span id="totL">Закупка</span><b class="num" id="totV">0 ₸</b><span id="totS"></span><button class="t" id="bCalc">Монтаж, наценка, НДС</button></div>
     <div class="row" id="act"><button class="b go" id="bFind" hidden>Найти цены</button><button class="b" id="bStop" hidden>Остановить</button><button class="b go" id="bAsk">Задание на поиск цен</button><button class="b" id="bAns">Вставить цены</button>
       <div class="pop" id="pMore"><button class="b" id="bMore" aria-expanded="false">Ещё</button><div hidden>
         <label class="i" for="fPrice">Загрузить прайс поставщика</label><input type="file" id="fPrice" accept=".xlsx,.xlsm,.csv">
@@ -71,10 +71,19 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .of{padding:0 0 18px 42px}.o{display:grid;grid-template-columns:20px 118px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}.o input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--acc)}.o .p{font-weight:500}.o .d{font-size:15px;overflow-wrap:anywhere}.o .d div{color:var(--dim)}.o .d .y{color:var(--warn)}
 .of details{border-top:1px solid var(--line)}.of summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--dim);font-size:15px}
 .ed{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;border-top:1px solid var(--line);padding-top:14px}.ed label{font-size:14px;color:var(--dim)}.ed .in{color:var(--ink);margin-top:4px}.lk{margin-top:8px;font-size:15px}
-@media(max-width:860px){.hd{display:none}.ih{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 0 6px}.ih .n,.ih .pr{display:none}.nm{grid-column:1/-1}.r.s{align-self:center}.sel{grid-column:1/-1;width:100%}.of{padding-left:0}.o{grid-template-columns:20px minmax(0,1fr)}.o .d{grid-column:2}.ed{grid-template-columns:minmax(0,1fr)}}
+#calc{max-width:620px;margin:26px 0 20px auto}#calc h2{font-size:18px;font-weight:600;margin:0 0 6px}.cl{display:flex;align-items:center;gap:12px;min-height:54px;border-top:1px solid var(--line)}.cl b{margin-left:auto;font-weight:500;white-space:nowrap}.cl.big{border-top:2px solid var(--ink);font-weight:600;font-size:20px}.cl.big b{font-weight:600}.pc{display:flex;align-items:center;gap:6px;color:var(--dim)}.pc .in{width:72px;min-height:40px;text-align:right;color:var(--ink)}.cl>label:not(.ck){min-width:74px}.ck{display:flex;align-items:center;gap:9px;min-width:74px;min-height:44px;cursor:pointer}.ck input{width:20px;height:20px;accent-color:var(--acc);margin:0}
+.wk{display:grid;grid-template-columns:minmax(0,1fr) 70px 92px 104px 112px 32px;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.wk .in{min-height:40px;padding:6px 9px}.wk .num{text-align:right}.wk b{font-weight:500;text-align:right;white-space:nowrap}.wk .x{border:0;background:none;min-height:40px;font-size:20px;color:var(--dim);cursor:pointer}
+@media(max-width:860px){.wk{grid-template-columns:64px 88px minmax(0,1fr) 32px}.wk>:first-child{grid-column:1/4}.wk>.x{grid-column:4;grid-row:1}.wk b{grid-column:1/4}.hd{display:none}.ih{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 0 6px}.ih .n,.ih .pr{display:none}.nm{grid-column:1/-1}.r.s{align-self:center}.sel{grid-column:1/-1;width:100%}.of{padding-left:0}.o{grid-template-columns:20px minmax(0,1fr)}.o .d{grid-column:2}.ed{grid-template-columns:minmax(0,1fr)}}
 </style>
   <div class="w"><div class="hd"><span>№</span><span>Наименование</span><span>Количество</span><span class="r">Цена</span><span class="r">Сумма</span><span>Поставщик</span></div><div id="list"></div>
-  <div style="border-top:1px solid var(--line);padding:8px 0 60px"><button class="t" id="bAdd">Добавить позицию</button><p class="dim" id="skip" style="font-size:14.5px;white-space:pre-line"></p></div></div>
+  <div style="border-top:1px solid var(--line);padding:8px 0 60px"><button class="t" id="bAdd">Добавить позицию</button>
+  <section id="calc"><h2>Расчёт для заказчика</h2>
+    <div class="cl"><span>Материалы</span><b class="num" id="cBuy"></b></div>
+    <div class="cl"><label for="cMk">Наценка</label><span class="pc"><input class="in num" id="cMk" inputmode="decimal">%</span><b class="num" id="cMkS"></b></div>
+    <div id="cW"></div>
+    <div class="row"><button class="t" id="bWork">Добавить монтаж или другую работу</button></div>
+    <div class="cl"><label class="ck"><input type="checkbox" id="cVatOn">НДС</label><span class="pc" id="cVatP"><input class="in num" id="cVat" inputmode="decimal" aria-label="Ставка НДС, %">%</span><b class="num" id="cVatS"></b></div>
+    <div class="cl big"><span>Итого</span><b class="num" id="cAll"></b></div></section><p class="dim" id="skip" style="font-size:14.5px;white-space:pre-line"></p></div></div>
 </section>
 
 <style>

@@ -91,20 +91,37 @@
         merge.push(`A${n}:E${n}`);
       }
     }
-    const last = R.length;
+    const last = R.length,
+      W = P.works(o, t.sell);
+    if (W.length) {
+      merge.push(`A${put([cell('Работы', { b: 1, bt: HAIR, v: 'bottom' }), ...row(5, { bt: HAIR })], 27)}:F${R.length}`);
+      W.forEach((w, i) => {
+        const n = R.length + 1,
+          s = { ...td, h: 'right', n: SUM };
+        put([cell(items.length + i + 1, { ...td, c: DIM, h: 'center' }), cell(w.name, { ...td, w: 1 }), cell(w.unit, { ...td, h: 'center' }), cell(w.qty, { ...td, h: 'right', n: QTY }), w.pct ? { f: `ROUND(SUBTOTAL(9,F${first}:F${last})*${w.pct}/100,2)`, v: w.price, s } : cell(w.price, s), { f: `ROUND(D${n}*E${n},2)`, v: w.sum, s }], ht(lines(w.name, 54)));
+      });
+    }
+    const wEnd = R.length;
     put([], 10);
     const tot = (label, f, v, s = {}, rate) => {
       const n = put([null, null, null, cell(label, { h: 'left', ...s }), rate === undefined ? cell('', s) : cell(rate, { ...s, h: 'right', n: PCT, c: DIM }), { f, v, s: { h: 'right', n: SUM, ...s } }], s.sz ? 28 : 20);
       return n;
     };
     const big = { b: 1, sz: 12, t: RULE };
+    const mat = `SUBTOTAL(9,F${first}:F${last})`;
+    let net = [mat, t.sell];
+    if (W.length) {
+      const a = tot('Материалы', mat, t.sell),
+        b = tot('Работы', `SUBTOTAL(9,F${last + 2}:F${wEnd})`, t.work);
+      net = [`F${a}+F${b}`, t.net];
+    }
     if (o.vat) {
-      const a = tot('Сумма', `SUBTOTAL(9,F${first}:F${last})`, t.sell),
+      const a = tot('Сумма', ...net),
         b = tot('НДС', `ROUND(F${a}*E${a + 1},2)`, t.vat, {}, o.vat / 100);
       const n = tot('Итого с НДС', `F${a}+F${b}`, t.all, big);
       merge.push(`D${n}:E${n}`);
     } else {
-      const n = tot('Итого', `SUBTOTAL(9,F${first}:F${last})`, t.sell, big);
+      const n = tot('Итого', ...net, big);
       merge.push(`D${n}:E${n}`);
     }
     const no = t.c['реши'] + t.c['нет цены'],
@@ -120,7 +137,7 @@
     put([], 26);
     const n = put([cell(c.post || 'Руководитель', {}), null, ...row(2, { bt: ['thin', INK] }), cell(c.boss || '', { in: 1 })], 20);
     merge.push(`A${n}:B${n}`, `C${n}:D${n}`, `E${n}:F${n}`);
-    return out([{ name: 'КП', tail: last, rows: R, heights: H, merge, cols: [6, 50, 8, 11, 15, 17], repeat: head, portrait: 1, one: R.reduce((a, _, i) => a + (H[i] || 14), 0) < 1050, footer: [c.company, c.number && `КП № ${c.number}`].filter(Boolean).join(', ') }], o, ['Коммерческое предложение', c.number && `№ ${c.number}`].filter(Boolean).join(' '));
+    return out([{ name: 'КП', tail: wEnd, rows: R, heights: H, merge, cols: [6, 50, 8, 11, 15, 17], repeat: head, portrait: 1, one: R.reduce((a, _, i) => a + (H[i] || 14), 0) < 1050, footer: [c.company, c.number && `КП № ${c.number}`].filter(Boolean).join(', ') }], o, ['Коммерческое предложение', c.number && `№ ${c.number}`].filter(Boolean).join(' '));
   }
 
   /* Закупка: для себя */
@@ -184,7 +201,23 @@
       z = { b: 1, t: RULE };
     A.push([cell('', z), cell('Итого', z), ...row(3, z), { f: `SUM(F${first}:F${e})`, v: t.buy, s: { ...z, h: 'right', n: SUM } }, ...row(4, z), { f: `SUM(K${first}:K${e})`, v: t.sell, s: { ...z, h: 'right', n: SUM } }, cell('', z)]);
     ha.push(24);
-    A[q - 1] = [null, { f: `F${e + 1}`, v: t.buy, s: big }, null, null, cell((o.markup || 0) / 100, inp), cell((o.vat || 0) / 100, inp), { f: `K${e + 1}`, v: t.sell, s: bigI }, { f: `ROUND(G${q}*(1+F${q}),2)`, v: t.all, s: big }, null, { f: `G${q}-B${q}`, v: P.r2(t.sell - t.buy), s: big }];
+    const W = P.works(o, t.sell),
+      w0 = A.length + 1,
+      wl = w0 + W.length;
+    let net = `K${e + 1}`;
+    if (W.length) {
+      const d = { bt: HAIR };
+      for (const w of W) {
+        const n = A.length + 1,
+          m = { ...d, h: 'right', n: SUM };
+        A.push([cell('', d), cell(w.name, { ...d, w: 1 }), cell(w.unit, { ...d, h: 'center' }), cell(w.qty, { ...d, h: 'right', n: QTY, c: IN }), ...row(5, d), w.pct ? { f: `ROUND(K${e + 1}*${w.pct}/100,2)`, v: w.price, s: m } : cell(w.price, { ...m, c: IN }), { f: `ROUND(D${n}*J${n},2)`, v: w.sum, s: m }, cell(w.pct ? `Работы, ${String(w.pct).replace('.', ',')}% от материалов` : 'Работы', { ...d, w: 1, sz: 9, in: 1, h: 'left' })]);
+        ha.push(ht(lines(w.name, 50)));
+      }
+      A.push([cell('', z), cell('Материалы и работы', z), ...row(8, z), { f: `SUM(K${e + 1}:K${wl - 1})`, v: t.net, s: { ...z, h: 'right', n: SUM } }, cell('', z)]);
+      ha.push(24);
+      net = `K${wl}`;
+    }
+    A[q - 1] = [null, { f: `F${e + 1}`, v: t.buy, s: big }, null, null, cell((o.markup || 0) / 100, inp), cell((o.vat || 0) / 100, inp), { f: net, v: t.net, s: bigI }, { f: `ROUND(G${q}*(1+F${q}),2)`, v: t.all, s: big }, null, { f: `G${q}-B${q}`, v: P.r2(t.net - t.buy), s: big }];
     const no = t.c['реши'] + t.c['нет цены'];
     A.push([], o.pdf ? [] : [null, cell('Синим отмечены числа, которые можно менять. Остальное посчитает Excel.', { sz: 9, c: DIM })]);
     ha.push(8, o.pdf ? 1 : 15);
