@@ -4,7 +4,7 @@
   else root.PST = f();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const version = '1.0.0';
+  const version = '1.1.0';
   /* ── Текст ── */
   const clean = (s) => String(s ?? '').replace(/[\u00a0\u2007\u202f\s]+/g, ' ').trim();
   const LOOK = { a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', k: 'к', m: 'м', o: 'о', p: 'р', t: 'т', x: 'х', y: 'у' };

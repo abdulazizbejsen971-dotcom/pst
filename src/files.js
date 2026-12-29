@@ -423,104 +423,68 @@
   }
   const X = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const cn = (i) => (i > 25 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + (i % 26));
-  /* стили: 0 обычный, 1 шапка, 2 деньги, 3 итог, 4 раздел, 5 заголовок, 6 итог деньги, 7 внимание, 8 ссылка, 9 по центру, 10 мелкий, 11 ввод */
-  const STY = `<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="170" formatCode="#,##0.00"/></numFmts><fonts count="6"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0B57D0"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF5A6068"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF0000FF"/><name val="Calibri"/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE4E8EC"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFD84A"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF4F6F8"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDE3D9"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FFC3C9D0"/></left><right style="thin"><color rgb="FFC3C9D0"/></right><top style="thin"><color rgb="FFC3C9D0"/></top><bottom style="thin"><color rgb="FFC3C9D0"/></bottom></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="12">${[
-    [0, 0, 0, 1, 'vertical="top" wrapText="1"'],
-    [0, 1, 2, 1, 'horizontal="center" vertical="center" wrapText="1"'],
-    [170, 0, 0, 1, 'vertical="top"'],
-    [0, 1, 3, 1, 'vertical="center"'],
-    [0, 1, 4, 1, 'vertical="center"'],
-    [0, 2, 0, 0, ''],
-    [170, 1, 3, 1, 'vertical="center"'],
-    [0, 0, 5, 1, 'vertical="top" wrapText="1"'],
-    [0, 3, 0, 1, 'vertical="top"'],
-    [0, 0, 0, 1, 'horizontal="center" vertical="top"'],
-    [0, 4, 0, 0, ''],
-    [10, 5, 0, 1, ''],
-  ].map(([n, f, l, b, a]) => `<xf numFmtId="${n}" fontId="${f}" fillId="${l}" borderId="${b}" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment ${a}/></xf>`).join('')}</cellXfs></styleSheet>`;
-  function write(sheets) {
-    const f = {
-      '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`,
-      '_rels/.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-      'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${X(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr fullCalcOnLoad="1"/></workbook>`,
-      'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId99" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
-      'xl/styles.xml': STY,
+  /* Стиль ячейки это объект: { b, i, u, sz, c цвет, bg заливка, n формат, h left|center|right, v top|center|bottom, w перенос, t|r|bt|l линия: [толщина, цвет] } */
+  function book() {
+    const reg = (first = []) => {
+        const L = [...first];
+        return { L, id: (x) => (L.indexOf(x) < 0 ? L.push(x) - 1 : L.indexOf(x)) };
+      },
+      fonts = reg(['<font><sz val="10"/><color rgb="FF1B1F24"/><name val="Arial"/><family val="2"/></font>']),
+      fills = reg(['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>']),
+      borders = reg(['<border><left/><right/><top/><bottom/><diagonal/></border>']),
+      nums = reg(),
+      xfs = reg(['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>']);
+    const id = (s) => {
+      if (!s) return 0;
+      const side = (n, v) => (v ? `<${n} style="${v[0]}"><color rgb="FF${v[1]}"/></${n}>` : `<${n}/>`);
+      const f = fonts.id(`<font>${s.b ? '<b/>' : ''}${s.i ? '<i/>' : ''}${s.u ? '<u/>' : ''}<sz val="${s.sz || 10}"/><color rgb="FF${s.c || '1B1F24'}"/><name val="Arial"/><family val="2"/></font>`),
+        l = s.bg ? fills.id(`<fill><patternFill patternType="solid"><fgColor rgb="FF${s.bg}"/><bgColor indexed="64"/></patternFill></fill>`) : 0,
+        b = borders.id(`<border>${side('left', s.l)}${side('right', s.r)}${side('top', s.t)}${side('bottom', s.bt)}<diagonal/></border>`),
+        n = s.n ? 164 + nums.id(s.n) : 0;
+      return xfs.id(`<xf numFmtId="${n}" fontId="${f}" fillId="${l}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${s.h || 'general'}" vertical="${s.v || 'center'}"${s.w ? ' wrapText="1"' : ''}${s.in ? ` indent="${s.in}"` : ''}/></xf>`);
     };
+    const xml = () =>
+      `<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${nums.L.length ? `<numFmts count="${nums.L.length}">${nums.L.map((n, i) => `<numFmt numFmtId="${164 + i}" formatCode="${X(n)}"/>`).join('')}</numFmts>` : ''}<fonts count="${fonts.L.length}">${fonts.L.join('')}</fonts><fills count="${fills.L.length}">${fills.L.join('')}</fills><borders count="${borders.L.length}">${borders.L.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.L.length}">${xfs.L.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Обычный" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    return { id, xml };
+  }
+  /* sheets: { name, rows: [[ячейка]], cols: [ширина], heights, merge, freeze, repeat: строка шапки, portrait, footer } */
+  function write(sheets) {
+    const B = book(),
+      R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+      M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main',
+      H = '<?xml version="1.0" encoding="UTF-8"?>',
+      f = {};
+    f['[Content_Types].xml'] = `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`;
+    f['_rels/.rels'] = `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+    const names = sheets.map((s, i) => (s.repeat ? `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${X(s.name)}'!$${s.repeat}:$${s.repeat}</definedName>` : '')).join('');
+    f['xl/workbook.xml'] = `${H}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${sheets.map((s, i) => `<sheet name="${X(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${names ? `<definedNames>${names}</definedNames>` : ''}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
+    f['xl/_rels/workbook.xml.rels'] = `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId99" Type="${R}/styles" Target="styles.xml"/></Relationships>`;
     sheets.forEach((s, i) => {
       const links = [],
         body = s.rows
           .map((r, y) => {
-            const c = r.map((v, x) => {
-              if (v === null || v === undefined) return '';
-              const o = typeof v === 'object' ? v : { v },
-                ref = cn(x) + (y + 1),
-                st = o.s ?? 0;
-              if (o.url) links.push([ref, o.url]);
-              if (o.f) return `<c r="${ref}" s="${st}"><f>${X(o.f)}</f><v>${o.v ?? 0}</v></c>`;
-              if (typeof o.v === 'number') return `<c r="${ref}" s="${st}"><v>${o.v}</v></c>`;
-              return `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${X(o.v ?? '')}</t></is></c>`;
-            }).join('');
+            const c = (r || [])
+              .map((v, x) => {
+                if (v === null || v === undefined) return '';
+                const o = typeof v === 'object' ? v : { v },
+                  ref = cn(x) + (y + 1),
+                  st = B.id(o.s);
+                if (o.url) links.push([ref, o.url]);
+                if (o.f) return `<c r="${ref}" s="${st}"><f>${X(o.f)}</f><v>${o.v ?? 0}</v></c>`;
+                if (typeof o.v === 'number') return `<c r="${ref}" s="${st}"><v>${o.v}</v></c>`;
+                if (o.v === undefined || o.v === '') return `<c r="${ref}" s="${st}"/>`;
+                return `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${X(o.v)}</t></is></c>`;
+              })
+              .join('');
             return `<row r="${y + 1}"${s.heights && s.heights[y] ? ` ht="${s.heights[y]}" customHeight="1"` : ''}>${c}</row>`;
           })
           .join('');
-      f[`xl/worksheets/sheet${i + 1}.xml`] = `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0">${s.freeze ? `<pane ySplit="${s.freeze}" topLeftCell="A${s.freeze + 1}" activePane="bottomLeft" state="frozen"/>` : ''}</sheetView></sheetViews><cols>${s.cols.map((w, k) => `<col min="${k + 1}" max="${k + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData>${s.merge ? `<mergeCells count="${s.merge.length}">${s.merge.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}${links.length ? `<hyperlinks>${links.map(([r], k) => `<hyperlink ref="${r}" r:id="rId${k + 1}"/>`).join('')}</hyperlinks>` : ''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${s.portrait ? 'portrait' : 'landscape'}" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+      f[`xl/worksheets/sheet${i + 1}.xml`] = `${H}<worksheet xmlns="${M}" xmlns:r="${R}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0"${i ? '' : ' tabSelected="1"'} workbookViewId="0">${s.freeze ? `<pane ySplit="${s.freeze}" topLeftCell="A${s.freeze + 1}" activePane="bottomLeft" state="frozen"/>` : ''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="14"/><cols>${s.cols.map((w, k) => `<col min="${k + 1}" max="${k + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData>${s.merge && s.merge.length ? `<mergeCells count="${s.merge.length}">${s.merge.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}${links.length ? `<hyperlinks>${links.map(([r], k) => `<hyperlink ref="${r}" r:id="rId${k + 1}"/>`).join('')}</hyperlinks>` : ''}<pageMargins left="0.5" right="0.5" top="0.55" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${s.portrait ? 'portrait' : 'landscape'}" fitToWidth="1" fitToHeight="${s.one ? 1 : 0}"/><headerFooter><oddFooter>${X(`&L&8${(s.footer || '').replace(/&/g, '&&')}&R&8Страница &P из &N`)}</oddFooter></headerFooter></worksheet>`;
       if (links.length)
-        f[`xl/worksheets/_rels/sheet${i + 1}.xml.rels`] = `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${links.map(([, u], k) => `<Relationship Id="rId${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${X(u)}" TargetMode="External"/>`).join('')}</Relationships>`;
+        f[`xl/worksheets/_rels/sheet${i + 1}.xml.rels`] = `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${links.map(([, u], k) => `<Relationship Id="rId${k + 1}" Type="${R}/hyperlink" Target="${X(u)}" TargetMode="External"/>`).join('')}</Relationships>`;
     });
+    f['xl/styles.xml'] = B.xml();
     return zip(f);
   }
-  /* отчёт: закупка, КП заказчику, все предложения */
-  function report(items, o = {}) {
-    const t = PST.totals(items, o),
-      day = o.date || '',
-      q = (s) => ({ v: s, s: 1 });
-    const A = [[{ v: o.title || 'Спецификация с ценами', s: 5 }], [{ v: `PST, цены на ${day}, ${o.city || ''}. Цены с сайтов меняются, перед закупкой подтверди у продавца.`, s: 10 }], [], ['№', 'Наименование', 'Ед.', 'Кол.', 'Цена, ₸', 'Сумма, ₸', 'Поставщик', 'Ссылка', 'Дата цены', 'Статус', 'Замечания'].map(q)],
-      B = [[{ v: 'Коммерческое предложение', s: 5 }], [{ v: `${o.title || ''}${day ? ', ' + day : ''}`, s: 10 }], ['', '', '', { v: 'Наценка', s: 10 }, { v: (o.markup || 0) / 100, s: 11 }, ''], ['№', 'Наименование', 'Ед.', 'Кол.', 'Цена, ₸', 'Сумма, ₸'].map(q)],
-      ha = [],
-      hb = [],
-      mk = 1 + (o.markup || 0) / 100;
-    let sec = null;
-    const map = [];
-    for (const it of items) {
-      if (it.sec && it.sec !== sec) {
-        sec = it.sec;
-        A.push(['', sec, '', '', '', '', '', '', '', '', ''].map((v) => ({ v, s: 4 })));
-        B.push(['', sec, '', '', '', ''].map((v) => ({ v, s: 4 })));
-      }
-      const p = PST.priceOf(it),
-        f = it.own > 0 ? null : it.offers && it.offers[it.pick],
-        st = PST.status(it),
-        r = A.length + 1,
-        w = st === 'ок' || st === 'своя' ? 0 : 7;
-      ha[A.length] = Math.max(1, Math.ceil(it.full.length / 46), Math.ceil(((f ? f.why.join('; ') : '').length || 1) / 38)) * 15.5;
-      hb[B.length] = Math.max(1, Math.ceil(it.full.length / 58)) * 15.5;
-      const text = { ок: 'ок', своя: 'цена вписана вручную', проверь: 'проверь', реши: 'выбери поставщика', 'нет цены': 'цена не найдена' }[st];
-      A.push([{ v: it.n, s: 9 }, it.full, { v: it.unit, s: 9 }, { v: it.qty, s: 9 }, p === null ? { v: '', s: 7 } : { v: p, s: 2 }, p === null ? { v: '', s: 7 } : { f: `ROUND(D${r}*E${r},2)`, v: PST.r2(p * it.qty), s: 2 }, it.own > 0 ? 'своя цена' : f ? f.seller : '', f && f.url ? { v: 'открыть', s: 8, url: f.url } : '', f ? f.date : '', { v: text, s: w }, f ? f.why.join('; ') : st === 'реши' ? 'есть похожие, смотри лист «Предложения»' : '']);
-      const rb = B.length + 1;
-      map.push([it, r]);
-      B.push([{ v: it.n, s: 9 }, it.full, { v: it.unit, s: 9 }, { v: it.qty, s: 9 }, p === null ? { v: 'по запросу', s: 0 } : { f: `ROUND('Закупка'!E${r}*(1+$E$3),2)`, v: PST.r2(p * mk), s: 2 }, p === null ? '' : { f: `ROUND(D${rb}*E${rb},2)`, v: PST.r2(PST.r2(p * mk) * it.qty), s: 2 }]);
-    }
-    const ea = A.length,
-      eb = B.length,
-      z = (n, s) => Array(n).fill({ v: '', s });
-    A.push([...z(1, 3), { v: 'Итого закупка', s: 3 }, ...z(3, 3), { f: `SUM(F5:F${ea})`, v: t.buy, s: 6 }, ...z(5, 3)]);
-    B.push([...z(1, 3), { v: 'Итого', s: 3 }, ...z(3, 3), { f: `SUM(F5:F${eb})`, v: t.sell, s: 6 }]);
-    if (o.vat) {
-      B.push(['', { v: 'НДС сверху', s: 0 }, '', '', { v: o.vat / 100, s: 11 }, { f: `ROUND(F${eb + 1}*E${eb + 2},2)`, v: t.vat, s: 2 }]);
-      B.push([...z(1, 3), { v: 'Всего с НДС', s: 3 }, ...z(3, 3), { f: `F${eb + 1}+F${eb + 2}`, v: t.all, s: 6 }]);
-    }
-    const no = t.n - t.c['ок'] - t.c['своя'] - t.c['проверь'];
-    if (no) A.push([], ['', { v: `Без цены осталось позиций: ${no}. В сумму они не вошли.`, s: 7 }]);
-    if (no) B.push([], ['', { v: `Позиции «по запросу» в сумму не вошли: ${no}`, s: 0 }]);
-    const C = [[{ v: 'Все найденные предложения', s: 5 }], [], ['№', 'Нужно', 'Поставщик', 'Название у продавца', 'Цена за ед., ₸', 'На сайте', 'Подходит', 'Почему', 'Ссылка'].map(q)];
-    for (const it of items)
-      for (const f of it.offers || [])
-        C.push([{ v: it.n, s: 9 }, it.full, f.seller, f.title, f.price === null ? '' : { v: f.price, s: 2 }, `${f.price0} ₸${f.unit0 ? ' за ' + f.unit0 : ''}${f.pack > 1 ? ` (${f.pack} ${it.unit})` : ''}`, { v: { ok: 'да', doubt: 'проверь', no: 'нет' }[f.v] + (it.offers[it.pick] === f && !(it.own > 0) ? ', выбрано' : ''), s: f.v === 'doubt' ? 7 : 0 }, f.why.join('; '), f.url ? { v: 'открыть', s: 8, url: f.url } : '']);
-    return write([
-      { name: 'Закупка', rows: A, cols: [5, 46, 7, 9, 13, 15, 22, 10, 12, 18, 38], freeze: 4, heights: ha },
-      { name: 'КП заказчику', rows: B, cols: [5, 58, 8, 10, 14, 17], freeze: 4, heights: hb, portrait: 1 },
-      { name: 'Предложения', rows: C, cols: [5, 40, 20, 46, 14, 20, 16, 40, 10], freeze: 3 },
-    ]);
-  }
-  return { read, xlsx, docx, csv, decode, pdf, pdfRows, write, report, unzip, zip };
+  return { read, xlsx, docx, csv, decode, pdf, pdfRows, write, unzip, zip };
 });

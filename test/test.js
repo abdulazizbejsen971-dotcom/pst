@@ -4,7 +4,7 @@ const fs = require('fs'),
   os = require('os'),
   path = require('path'),
   { execFileSync } = require('child_process'),
-  { P, F, pdfLib } = require('../pst.js');
+  { P, F, X, pdfLib } = require('../pst.js');
 let ok = 0,
   bad = 0;
 const T = async (n, f) => {
@@ -66,9 +66,22 @@ const QTY = [1, 1, 3, 4, 9, 118, 187.5, 20, 25, 14, 1200, 12];
   await T('отчёт читается обратно, опасный текст безвреден', async () => {
     const items = P.fromText('Кабель <b>&"ВВГнг(А)-LS 3х2,5 100 м').items;
     items[0].own = 700;
-    const s = await F.xlsx(F.report(items, { title: '=1+1 <x>', markup: 0, vat: 16 }));
-    eq(s.map((x) => x.name), ['Закупка', 'КП заказчику', 'Предложения']);
-    eq(s[0].rows[4].slice(0, 6), [1, 'Кабель <b>&"ВВГнг(А)-LS 3х2,5', 'м', 100, 700, 70000]);
+    const o = { title: '=1+1 <x>', markup: 10, vat: 16, co: { company: 'ТОО <А>' } },
+      s = await F.xlsx(X.purchase(items, o)),
+      k = await F.xlsx(X.offer(items, o)),
+      line = (a) => a.rows.find((r) => r[0] === 1).slice(0, 6);
+    eq(s.map((x) => x.name), ['Закупка', 'Сравнение цен', 'Все предложения']);
+    eq(line(s[0]), [1, 'Кабель <b>&"ВВГнг(А)-LS 3х2,5', 'м', 100, 700, 70000]);
+    eq(k.length, 1);
+    eq(line(k[0]), [1, 'Кабель <b>&"ВВГнг(А)-LS 3х2,5', 'м', 100, 770, 77000]);
+    eq(k[0].rows.find((r) => r[3] === 'Итого с НДС')[5], 89320);
+  });
+  await T('в КП нет поставщиков, наценки и ссылок', async () => {
+    const items = P.fromText(fs.readFileSync(path.join(__dirname, '..', 'examples', 'spec.txt'), 'utf8')).items;
+    P.applyAnswer(items, fs.readFileSync(path.join(__dirname, '..', 'examples', 'offers-2026-12-30.json'), 'utf8'));
+    const raw = new TextDecoder().decode(X.offer(items, { markup: 17, vat: 16 }));
+    for (const w of ['<hyperlink', '.kz', 'аценк', '0.17', '17%', ...P.sellers(items).map((q) => q.seller)]) if (raw.includes(w)) throw new Error('в КП попало: ' + w);
+    if (!new TextDecoder().decode(X.purchase(items, { markup: 17 })).includes('Energy Project')) throw new Error('в закупке нет поставщика');
   });
   await T('испорченные файлы дают понятную ошибку', async () => {
     const b = fs.readFileSync(path.join(__dirname, 'files', 'spec.xlsx'));
@@ -93,6 +106,9 @@ const QTY = [1, 1, 3, 4, 9, 118, 187.5, 20, 25, 14, 1200, 12];
     if (!R('pick', 'p.json', '8', 'Volt Way').includes('Закупка: 653012 ₸')) throw new Error('pick');
     if (!R('pick', 'p.json', '20', '95').includes('С ценой 14 из 20')) throw new Error('own');
     R('report', 'p.json', '-o', 'r.xlsx', '--markup', '15');
+    fs.writeFileSync(path.join(d, 'c.json'), JSON.stringify({ company: 'ТОО Проба', number: '7' }));
+    R('offer', 'p.json', '-o', 'k.xlsx', '--data', 'c.json');
+    eq((await F.xlsx(new Uint8Array(fs.readFileSync(path.join(d, 'k.xlsx')))))[0].rows[0][0], 'ТОО Проба');
     eq((await F.xlsx(new Uint8Array(fs.readFileSync(path.join(d, 'r.xlsx'))))).length, 3);
   });
   console.log(`Тестов прошло ${ok}, упало ${bad}`);

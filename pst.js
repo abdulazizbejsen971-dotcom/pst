@@ -5,12 +5,15 @@
    node pst.js prices проект.json ответ.json              принять найденные цены и проверить товары
    node pst.js price проект.json прайс.xlsx               взять цены из прайса поставщика
    node pst.js pick проект.json 3 "Поставщик"|2500        сменить поставщика или вписать свою цену
-   node pst.js report проект.json -o отчёт.xlsx [--markup 15] [--vat 16] */
+   node pst.js report проект.json -o закупка.xlsx [--markup 15] [--vat 16]     для себя: цены, поставщики, сравнение
+   node pst.js offer проект.json -o КП.xlsx [--data реквизиты.json]            для заказчика: без поставщиков и наценки
+     поля реквизитов: company bin address phone email post boss client object number valid pay delivery note */
 'use strict';
 const fs = require('fs'),
   path = require('path'),
   P = require('./src/pst.js'),
-  F = require('./src/files.js');
+  F = require('./src/files.js'),
+  X = require('./src/report.js');
 const pdfLib = async () => {
   /* рисовать не нужно, только текст: хватает пустых заглушек */
   globalThis.DOMMatrix ??= class DOMMatrix {};
@@ -28,7 +31,7 @@ const pdfLib = async () => {
     console.log = l;
   }
 };
-module.exports = { P, F, pdfLib };
+module.exports = { P, F, X, pdfLib };
 if (require.main !== module) return;
 const [cmd, ...a] = process.argv.slice(2),
   opt = (n, d) => {
@@ -94,15 +97,17 @@ const table = (S) => {
     }
     put(a[0], S);
     table(S);
-  } else if (cmd === 'report') {
-    const out = opt('-o', 'отчёт.xlsx'),
+  } else if (cmd === 'report' || cmd === 'offer') {
+    const out = opt('-o', cmd === 'offer' ? 'КП.xlsx' : 'закупка.xlsx'),
+      data = opt('--data', ''),
       mk = P.num(opt('--markup', '')),
       vat = P.num(opt('--vat', '')),
       S = js(a[0]);
     if (mk !== null) S.markup = mk;
     if (vat !== null) S.vat = vat;
+    if (data) S.co = { ...S.co, ...js(data) };
     put(a[0], S);
-    fs.writeFileSync(out, F.report(S.items, { ...S, date: day }));
+    fs.writeFileSync(out, X[cmd === 'offer' ? 'offer' : 'purchase'](S.items, { ...S, date: day }));
     table(S);
     console.log('Сохранено:', out);
   } else if (cmd === 'show') table(js(a[0]));
