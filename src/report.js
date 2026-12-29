@@ -1,8 +1,8 @@
-/* PST: два документа Excel. offer() уходит заказчику, purchase() остаётся у себя. */
+/* PST: два документа, Excel или PDF (o.pdf). offer() уходит заказчику, purchase() остаётся у себя. */
 (function (root, f) {
-  if (typeof module === 'object' && module.exports) module.exports = f(require('./pst.js'), require('./files.js'));
-  else root.PSTReport = f(root.PST, root.PSTFiles);
-})(typeof self !== 'undefined' ? self : this, function (P, F) {
+  if (typeof module === 'object' && module.exports) module.exports = f(require('./pst.js'), require('./files.js'), require('./pdf.js'));
+  else root.PSTReport = f(root.PST, root.PSTFiles, root.PSTPdf);
+})(typeof self !== 'undefined' ? self : this, function (P, F, D) {
   'use strict';
   const INK = '1B1F24',
     DIM = '6B7480',
@@ -10,10 +10,11 @@
     RULE = ['medium', INK],
     HEAD = 'F3F5F7',
     WARN = 'FFF6E0',
-    IN = '0000FF',
+    BLUE = '0000FF',
     SUM = '#,##0.00',
     QTY = '#,##0.###',
     PCT = '0.0%';
+  const out = (sheets, o, title) => (o.pdf ? D.write(sheets, { title }) : F.write(sheets));
   const cell = (v, s) => ({ v, s }),
     row = (n, s) => Array.from({ length: n }, () => ({ v: '', s })),
     lines = (t, w) => String(t || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / w)), 0),
@@ -119,12 +120,13 @@
     put([], 26);
     const n = put([cell(c.post || 'Руководитель', {}), null, ...row(2, { bt: ['thin', INK] }), cell(c.boss || '', { in: 1 })], 20);
     merge.push(`A${n}:B${n}`, `C${n}:D${n}`, `E${n}:F${n}`);
-    return F.write([{ name: 'КП', rows: R, heights: H, merge, cols: [6, 50, 8, 11, 15, 17], repeat: head, portrait: 1, one: R.reduce((a, _, i) => a + (H[i] || 14), 0) < 1050, footer: [c.company, c.number && `КП № ${c.number}`].filter(Boolean).join(', ') }]);
+    return out([{ name: 'КП', tail: last, rows: R, heights: H, merge, cols: [6, 50, 8, 11, 15, 17], repeat: head, portrait: 1, one: R.reduce((a, _, i) => a + (H[i] || 14), 0) < 1050, footer: [c.company, c.number && `КП № ${c.number}`].filter(Boolean).join(', ') }], o, ['Коммерческое предложение', c.number && `№ ${c.number}`].filter(Boolean).join(' '));
   }
 
   /* Закупка: для себя */
   function purchase(items, o = {}) {
     const t = P.totals(items, o),
+      IN = o.pdf ? INK : BLUE,
       inp = { c: IN, bg: 'FFFFFF', h: 'right', n: PCT, bt: HAIR, t: HAIR, l: HAIR, r: HAIR };
     const sub = `Цены с сайтов на ${o.date || ''}${o.city ? ', ' + o.city : ''}. Перед оплатой подтверди у продавца цену, НДС и наличие.`;
     const top = (title, n) => [[cell(title, { b: 1, sz: 15 })], [cell(sub, { sz: 9, c: DIM })], row(n, { bt: RULE }), []],
@@ -184,8 +186,8 @@
     ha.push(24);
     A[q - 1] = [null, { f: `F${e + 1}`, v: t.buy, s: big }, null, null, cell((o.markup || 0) / 100, inp), cell((o.vat || 0) / 100, inp), { f: `K${e + 1}`, v: t.sell, s: bigI }, { f: `ROUND(G${q}*(1+F${q}),2)`, v: t.all, s: big }, null, { f: `G${q}-B${q}`, v: P.r2(t.sell - t.buy), s: big }];
     const no = t.c['реши'] + t.c['нет цены'];
-    A.push([], [null, cell('Синим отмечены числа, которые можно менять. Остальное посчитает Excel.', { sz: 9, c: DIM })]);
-    ha.push(8, 15);
+    A.push([], o.pdf ? [] : [null, cell('Синим отмечены числа, которые можно менять. Остальное посчитает Excel.', { sz: 9, c: DIM })]);
+    ha.push(8, o.pdf ? 1 : 15);
     if (no) A.push([null, cell(`Без цены позиций: ${no}. Они отмечены цветом и в итог не вошли.`, { sz: 9, c: DIM })]);
     /* лист 2: сравнение */
     const C = [...top('Сравнение цен', 10)],
@@ -225,11 +227,11 @@
         hd.push(ht(Math.max(lines(it.full, 38), lines(x.title, 44), lines(why, 38), lines(x.seller, 20))));
       }
     const ft = o.title || '';
-    return F.write([
-      { name: 'Закупка', rows: A, heights: ha, merge: ma, cols: [5, 46, 7, 10, 13, 15, 25, 21, 12, 16, 17, 40], freeze: head, repeat: head, footer: ft },
-      { name: 'Сравнение цен', rows: C, heights: hc, cols: [5, 46, 10, 22, 13, 22, 13, 22, 13, 11], freeze: hC, repeat: hC, footer: ft },
-      { name: 'Все предложения', rows: D, heights: hd, cols: [5, 40, 22, 46, 15, 13, 40, 22], freeze: hD, repeat: hD, footer: ft },
-    ]);
+    return out([
+      { name: 'Закупка', rows: A, heights: ha, merge: ma, cols: [5, 46, 7, 10, 13, 15, 25, 21, 12, 16, 17, 40], pcols: [4, 34, 5, 8, 11, 13, 20, 18, 11, 12, 14, 22], tail: e, freeze: head, repeat: head, footer: ft },
+      { name: 'Сравнение цен', rows: C, heights: hc, cols: [5, 46, 10, 22, 13, 22, 13, 22, 13, 11], pcols: [4, 36, 8, 18, 11, 18, 11, 18, 11, 10], freeze: hC, repeat: hC, footer: ft },
+      { name: 'Все предложения', rows: D, heights: hd, cols: [5, 40, 22, 46, 15, 13, 40, 22], pcols: [4, 32, 18, 36, 11, 11, 28, 18], freeze: hD, repeat: hD, footer: ft },
+    ], o, o.title || 'Закупка');
   }
   return { offer, purchase };
 });

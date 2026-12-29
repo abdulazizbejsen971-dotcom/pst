@@ -7,6 +7,7 @@
    node pst.js pick проект.json 3 "Поставщик"|2500        сменить поставщика или вписать свою цену
    node pst.js report проект.json -o закупка.xlsx [--markup 15] [--vat 16]     для себя: цены, поставщики, сравнение
    node pst.js offer проект.json -o КП.xlsx [--data реквизиты.json]            для заказчика: без поставщиков и наценки
+     имя файла с .pdf вместо .xlsx даст PDF
      поля реквизитов: company bin address phone email post boss client object number valid pay delivery note */
 'use strict';
 const fs = require('fs'),
@@ -107,7 +108,7 @@ const table = (S) => {
     if (vat !== null) S.vat = vat;
     if (data) S.co = { ...S.co, ...js(data) };
     put(a[0], S);
-    fs.writeFileSync(out, X[cmd === 'offer' ? 'offer' : 'purchase'](S.items, { ...S, date: day }));
+    fs.writeFileSync(out, X[cmd === 'offer' ? 'offer' : 'purchase'](S.items, { ...S, date: day, pdf: /\.pdf$/i.test(out) }));
     table(S);
     console.log('Сохранено:', out);
   } else if (cmd === 'show') table(js(a[0]));

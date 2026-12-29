@@ -25,10 +25,12 @@ const site = {
   'pst.js': R('src', 'pst.js'),
   'files.js': R('src', 'files.js'),
   'report.js': R('src', 'report.js'),
+  'pdf.js': R('src', 'pdf.js'),
+  'font.js': R('src', 'font.js'),
   'vendor/pdf.min.js': R('vendor', 'pdf.min.mjs'),
   'vendor/pdf.worker.min.js': R('vendor', 'pdf.worker.min.mjs'),
 };
 for (const [n, d] of Object.entries(site)) put(path.join(D, 'site', n), d);
-const sk = { 'SKILL.md': R('skill', 'SKILL.md'), LICENSE: R('LICENSE'), 'scripts/pst.js': R('pst.js'), 'scripts/src/pst.js': R('src', 'pst.js'), 'scripts/src/files.js': R('src', 'files.js'), 'scripts/src/report.js': R('src', 'report.js'), 'scripts/vendor/pdf.min.mjs': R('vendor', 'pdf.min.mjs'), 'scripts/vendor/pdf.worker.min.mjs': R('vendor', 'pdf.worker.min.mjs'), 'scripts/vendor/LICENSE-pdfjs.txt': R('vendor', 'LICENSE-pdfjs.txt'), 'examples/spec.txt': R('examples', 'spec.txt'), 'examples/offers-2026-12-30.json': R('examples', 'offers-2026-12-30.json') };
+const sk = { 'SKILL.md': R('skill', 'SKILL.md'), LICENSE: R('LICENSE'), 'scripts/pst.js': R('pst.js'), 'scripts/src/pst.js': R('src', 'pst.js'), 'scripts/src/files.js': R('src', 'files.js'), 'scripts/src/report.js': R('src', 'report.js'), 'scripts/src/pdf.js': R('src', 'pdf.js'), 'scripts/src/font.js': R('src', 'font.js'), 'scripts/vendor/LICENSE-liberation.txt': R('vendor', 'LICENSE-liberation.txt'), 'scripts/vendor/pdf.min.mjs': R('vendor', 'pdf.min.mjs'), 'scripts/vendor/pdf.worker.min.mjs': R('vendor', 'pdf.worker.min.mjs'), 'scripts/vendor/LICENSE-pdfjs.txt': R('vendor', 'LICENSE-pdfjs.txt'), 'examples/spec.txt': R('examples', 'spec.txt'), 'examples/offers-2026-12-30.json': R('examples', 'offers-2026-12-30.json') };
 put(path.join(D, 'pst.skill'), F.zip(sk));
 console.log('Готово: app/demo.js, dist/site, dist/pst.skill');

@@ -14,7 +14,7 @@ description: PST (professional specification table) - из спецификац�
 4. **Принять:** сохрани ответ в `ответ.json` и запусти `node scripts/pst.js prices проект.json ответ.json`. Скрипт сам отсеет не тот товар. Можно по частям, цены добавляются.
 5. **Добрать.** Для позиций без цены ищи ещё раз другими словами. Не нашёл: так и скажи.
 6. **Закупка:** `node scripts/pst.js report проект.json -o "Название закупка.xlsx" [--markup 15] [--vat 16]`. Это файл для самого человека: цены, поставщики, сравнение.
-7. **КП, если просили:** `node scripts/pst.js offer проект.json -o "Название КП.xlsx" --data реквизиты.json`. Поля JSON: company, bin, address, phone, email, post, boss, client, object, number, valid, pay, delivery, note. Реквизиты бери только у человека, пустые поля в файл не попадают. Закупку заказчику не отправляют: в ней видны наценка и поставщики.
+7. **КП, если просили:** `node scripts/pst.js offer проект.json -o "Название КП.xlsx" --data реквизиты.json`. Нужен PDF: дай имя файла с `.pdf`, так же и для закупки. Поля JSON: company, bin, address, phone, email, post, boss, client, object, number, valid, pay, delivery, note. Реквизиты бери только у человека, пустые поля в файл не попадают. Закупку заказчику не отправляют: в ней видны наценка и поставщики.
 
 Сменить поставщика или вписать цену: `node scripts/pst.js pick проект.json 3 "Поставщик"` или `pick проект.json 3 2500`, потом снова `report` или `offer`. Прайс поставщика в Excel: `node scripts/pst.js price проект.json прайс.xlsx`.
 

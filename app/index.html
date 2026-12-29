@@ -24,11 +24,11 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <body>
 <style>
 .top{display:flex;align-items:center;gap:8px;padding:8px 20px;min-height:60px}.top h1{font-size:18px;font-weight:600;margin:0}.top .sp{flex:1}
-.pop{position:relative}.pop>div{position:absolute;right:0;top:calc(100% + 6px);z-index:9;width:min(330px,calc(100vw - 32px));background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px #0002;padding:6px}
+.wd{white-space:pre}@media(max-width:480px){.wd{display:none}}.ar{width:44px;padding:0;display:grid;place-items:center}.pop{position:relative}.pop>div{position:absolute;right:0;top:calc(100% + 6px);z-index:9;width:min(330px,calc(100vw - 32px));background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px #0002;padding:6px}
 .pop>div>button,.pop>div>label.i{display:block;width:100%;text-align:left;border:0;background:none;border-radius:5px;padding:10px 12px;min-height:44px;cursor:pointer;font-size:15px}.pop>div>button:hover,.pop>div>label.i:hover{background:var(--soft)}.pop small{display:block;color:var(--dim);font-size:13.5px}
 .pop .f{display:block;padding:8px 12px;font-size:14px;color:var(--dim)}.pop .f .in{color:var(--ink);margin-top:4px}
 </style>
-<claude-header class="top"><h1>PST</h1><span class="sp"></span><button class="t" id="bNew" hidden style="margin-right:10px">Новый список</button><div class="pop" id="pDown" hidden><button class="b go" id="bDown" aria-expanded="false">Скачать Excel</button><div hidden><button id="bKp">Коммерческое предложение<small>Для заказчика. Поставщиков и наценки в файле нет</small></button><button id="bBuy">Закупка<small>Для себя. Цены, поставщики, сравнение</small></button></div></div></claude-header>
+<claude-header class="top"><h1>PST</h1><span class="sp"></span><button class="t" id="bNew" hidden style="margin-right:10px" aria-label="Новый список">Новый<span class="wd"> список</span></button><div class="pop" id="pDown" hidden><button class="b go" id="bDown" aria-expanded="false">Скачать Excel</button><div hidden><button id="bKp">Коммерческое предложение<small>Для заказчика. Поставщиков и наценки в файле нет</small></button><button id="bBuy">Закупка<small>Для себя. Цены, поставщики, сравнение</small></button></div></div><div class="pop" id="pPdf" hidden><button class="b go ar" id="bPdf" aria-expanded="false" aria-label="Скачать PDF" title="Скачать PDF"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5l5 5 5-5M4 9.5l5 5 5-5"/></svg></button><div hidden><button id="bKpP">Коммерческое предложение, PDF<small>Для заказчика. Поставщиков и наценки в файле нет</small></button><button id="bBuyP">Закупка, PDF<small>Для себя. Цены, поставщики, сравнение</small></button></div></div></claude-header>
 <div class="w" id="msg" role="status" hidden></div>
 
 <style>
@@ -84,6 +84,6 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--bg);colo
 </style>
 <dialog id="dlg"><h2 id="dH"></h2><p id="dP"></p><textarea class="in" id="dT" aria-labelledby="dH"></textarea><div class="row"><button class="b go" id="dOk"></button><button class="b" id="dNo">Закрыть</button></div></dialog>
 <dialog id="kp"><h2>Коммерческое предложение</h2><p>Пустые поля в файл не попадут. Данные компании сохранятся в этом браузере.</p><form id="kpF" class="fm" autocomplete="on"></form><div class="row ft"><button class="b go" id="kpOk">Скачать</button><button class="b" id="kpNo">Закрыть</button><span class="num" id="kpS"></span></div></dialog>
-<script src="../src/pst.js"></script><script src="../src/files.js"></script><script src="../src/report.js"></script><script src="demo.js"></script><script src="app.js"></script>
+<script src="../src/pst.js"></script><script src="../src/files.js"></script><script src="../src/font.js"></script><script src="../src/pdf.js"></script><script src="../src/report.js"></script><script src="demo.js"></script><script src="app.js"></script>
 </body>
 </html>

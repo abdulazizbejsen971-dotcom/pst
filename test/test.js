@@ -83,6 +83,24 @@ const QTY = [1, 1, 3, 4, 9, 118, 187.5, 20, 25, 14, 1200, 12];
     for (const w of ['<hyperlink', '.kz', 'аценк', '0.17', '17%', ...P.sellers(items).map((q) => q.seller)]) if (raw.includes(w)) throw new Error('в КП попало: ' + w);
     if (!new TextDecoder().decode(X.purchase(items, { markup: 17 })).includes('Energy Project')) throw new Error('в закупке нет поставщика');
   });
+  await T('PDF: те же числа, знаки ₸ и №, без поставщиков в КП', async () => {
+    const items = P.fromText(fs.readFileSync(path.join(__dirname, '..', 'examples', 'spec.txt'), 'utf8')).items;
+    P.applyAnswer(items, fs.readFileSync(path.join(__dirname, '..', 'examples', 'offers-2026-12-30.json'), 'utf8'));
+    const o = { title: 'Проба', markup: 15, vat: 16, pdf: 1, co: { company: 'ТОО «Қазақ (Ә)»', number: '1' } },
+      text = async (u8) => {
+        const d = await (await pdfLib()).getDocument({ data: u8, verbosity: 0 }).promise;
+        let t = '';
+        for (let i = 1; i <= d.numPages; i++) t += (await (await d.getPage(i)).getTextContent()).items.map((x) => x.str).join(' ') + '\n';
+        return t.replace(/\u00a0/g, ' ');
+      },
+      k = await text(X.offer(items, o)),
+      z = await text(X.purchase(items, o));
+    for (const w of ['843 677,63', 'Цена, ₸', '№ 1', 'ТОО «Қазақ (Ә)»', 'по запросу']) if (!k.includes(w)) throw new Error('нет в КП: ' + w);
+    for (const w of ['аценк', '15%', ...P.sellers(items).map((q) => q.seller)]) if (k.includes(w)) throw new Error('в КП попало: ' + w);
+    for (const w of ['632 442,00', 'Energy Project', 'Все предложения']) if (!z.includes(w)) throw new Error('нет в закупке: ' + w);
+    const big = Array.from({ length: 300 }, (_, i) => ({ ...items[0], n: i + 1 }));
+    if (!(await text(X.offer(big, o))).includes('300')) throw new Error('большой список обрезан');
+  });
   await T('испорченные файлы дают понятную ошибку', async () => {
     const b = fs.readFileSync(path.join(__dirname, 'files', 'spec.xlsx'));
     let n = 0;

@@ -98,7 +98,7 @@
     const w = S.items.length > 0;
     $('start').hidden = w;
     $('work').hidden = !w;
-    $('bNew').hidden = $('pDown').hidden = !w;
+    $('bNew').hidden = $('pDown').hidden = $('pPdf').hidden = !w;
     if (!w) return;
     $('fTitle').value = S.title;
     $('fCity').value = S.city;
@@ -329,7 +329,7 @@
   async function give(name, data) {
     if (dl) {
       try {
-        await dl.save({ filename: name, data: new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) });
+        await dl.save({ filename: name, data: new Blob([data], { type: /pdf$/.test(name) ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) });
       } catch (e) {
         if (e.code !== 'declined') say('Не сохранилось: ' + (e.message || e.code), 1);
       }
@@ -376,7 +376,7 @@
     m.append(el('div', {}, el('span', { textContent: 'Список закрыт.' }), el('button', { className: 't', textContent: 'Вернуть', onclick: () => ((S = old), show(), say('')) })));
   };
   /* ── Меню ── */
-  const pops = ['pDown', 'pMore'].map($);
+  const pops = ['pDown', 'pPdf', 'pMore'].map($);
   const shut = (keep) => pops.forEach((p) => p !== keep && ((p.lastElementChild.hidden = true), p.firstElementChild.setAttribute('aria-expanded', 'false')));
   for (const p of pops)
     p.firstElementChild.onclick = () => {
@@ -389,10 +389,12 @@
     };
   addEventListener('pointerdown', (e) => !pops.some((p) => p.contains(e.target)) && shut());
   addEventListener('keydown', (e) => e.key === 'Escape' && shut());
-  const file = (t) => (S.title || 'Спецификация').replace(/×/g, 'х').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 60) + ' ' + t + '.xlsx';
-  $('bBuy').onclick = () => {
+  let pdf = false; // какой вариант скачать
+  const file = (t) => (S.title || 'Спецификация').replace(/×/g, 'х').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 60) + ' ' + t + (pdf ? '.pdf' : '.xlsx');
+  $('bBuy').onclick = $('bBuyP').onclick = (e) => {
     shut();
-    give(file('закупка'), X.purchase(S.items, { ...S, date: today() }));
+    pdf = e.currentTarget.id === 'bBuyP';
+    give(file('закупка'), X.purchase(S.items, { ...S, date: today(), pdf }));
   };
   const FORM = [
     ['Заказчику'],
@@ -419,8 +421,10 @@
     const t = P.totals(S.items, S);
     $('kpS').textContent = `${S.vat ? 'Итого с НДС' : 'Итого'} ${money(t.all)}`;
   };
-  $('bKp').onclick = () => {
+  $('bKp').onclick = $('bKpP').onclick = (e) => {
     shut();
+    pdf = e.currentTarget.id === 'bKpP';
+    $('kpOk').textContent = pdf ? 'Скачать PDF' : 'Скачать Excel';
     let own = {};
     try {
       own = JSON.parse(localStorage.getItem(CO)) || {};
@@ -456,7 +460,7 @@
       localStorage.setItem(CO, JSON.stringify(Object.fromEntries(OWN.map((k) => [k, S.co[k] || '']))));
     } catch {}
     $('kp').close();
-    give(file('КП'), X.offer(S.items, { ...S, date: today() }));
+    give(file('КП'), X.offer(S.items, { ...S, date: today(), pdf }));
   };
   $('bFind').onclick = () => find();
   $('bStop').onclick = () => stop && stop.abort();
