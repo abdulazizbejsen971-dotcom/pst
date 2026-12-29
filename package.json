@@ -1,0 +1,10 @@
+{
+  "name": "pst-spec",
+  "version": "1.0.0",
+  "description": "PST, professional specification table: спецификация или КП превращается в таблицу с ценами поставщиков и отчёт Excel",
+  "license": "GPL-3.0-or-later",
+  "main": "pst.js",
+  "bin": { "pst": "pst.js" },
+  "scripts": { "test": "node test/test.js", "build": "node build.js" },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>PST</title>
+<meta name="claude:search" content="PST, professional specification table. Человек кидает спецификацию или КП в Excel, PDF, Word или текстом, программа разбирает позиции, ищет цены у поставщиков Казахстана, сверяет, тот ли это товар, даёт выбрать поставщика и собирает отчёт в Excel. Смета, закупка, подбор цен, коммерческое предложение.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--dim:light-dark(#5a636d,#9aa5b1);--line:light-dark(#d9dee4,#2b333c);--soft:light-dark(#f2f4f7,#1a2027);--y:#ffd84a;--yi:#101418;--ok:light-dark(#0b7a4b,#5fd39c);--warn:light-dark(#a04a00,#ffb066);--bad:light-dark(#b3261e,#ff9b92);--link:light-dark(#0b57d0,#9cc2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}a{color:var(--link)}
+:focus-visible{outline:3px solid var(--link);outline-offset:1px}
+.b{min-height:44px;padding:0 15px;border:1px solid var(--line);background:var(--bg);border-radius:8px;font-weight:600;font-size:15px;cursor:pointer}.b:hover{background:var(--soft)}.b.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}.b.go:hover{opacity:.88}.b:disabled{opacity:.42;cursor:default}
+.in{width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 11px;font-size:16px}
+.num{font-variant-numeric:tabular-nums}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dim{color:var(--dim)}
+.w{max-width:1200px;margin:0 auto;padding:0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:6px;padding:8px 18px;border-bottom:1px solid var(--line);min-height:56px}.top h1{font-size:23px;font-weight:800;margin:0;letter-spacing:-.02em}.top .sub{font-size:13px;color:var(--dim);margin-left:8px}.top .sp{flex:1}
+.top .b{min-height:40px;padding:0 13px}@media(max-width:760px){.top{padding:7px 12px}.top .sub{display:none}}
+</style>
+<claude-header class="top"><h1>PST</h1><span class="sub">professional specification table</span><span class="sp"></span><button class="b" id="bNew" hidden>Новый файл</button><button class="b go" id="bRep" hidden>Отчёт Excel</button></claude-header>
+
+<style>
+#start{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:34px;padding-top:34px;padding-bottom:44px;align-items:start}
+#start h2{font-size:clamp(30px,4.6vw,46px);line-height:1.06;letter-spacing:-.03em;margin:0 0 14px;font-weight:800}
+#drop{display:block;background:var(--y);color:var(--yi);border-radius:14px;padding:32px 26px;cursor:pointer;min-height:220px;border:3px dashed transparent}#drop.on{border-color:var(--yi)}#drop b{display:block;font-size:25px;line-height:1.2;font-weight:800}#drop span{display:block;margin-top:9px;font-size:15.5px}#drop input{position:absolute;opacity:0;width:1px;height:1px}
+#drop:focus-within{outline:3px solid var(--link);outline-offset:2px}
+#start textarea{min-height:172px;resize:vertical;line-height:1.5}#start label.t{font-weight:700;display:block;margin-bottom:7px}
+.steps{margin:20px 0 0;padding:0;list-style:none;display:grid;gap:9px}.steps li{padding-left:16px;border-left:4px solid var(--y)}
+@media(max-width:760px){#start{grid-template-columns:minmax(0,1fr);gap:24px;padding-top:20px}#drop{min-height:150px;padding:24px 20px}}
+</style>
+<main class="w" id="start">
+  <section>
+    <h2>Кинь спецификацию, получи цены</h2>
+    <label id="drop"><input type="file" id="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt,.pdf,.docx,image/png,image/jpeg,image/webp"><b>Выбрать файл или перетащить сюда</b><span id="dropHint">Excel, PDF, Word, CSV</span></label>
+    <ol class="steps"><li>Разберёт позиции: название, марка, количество.</li><li>Найдёт цены и проверит, тот ли это товар.</li><li>Ты меняешь поставщика, итог пересчитывается сам.</li></ol>
+  </section>
+  <section>
+    <label class="t" for="txt">Или вставь список текстом</label>
+    <textarea class="in" id="txt" placeholder="Кабель ВВГнг(А)-LS 3х2,5 100 м&#10;Автомат 1P C16 6кА 4 шт"></textarea>
+    <div class="row" style="margin-top:10px"><button class="b go" id="bTxt">Разобрать</button><button class="b" id="bDemo">Показать пример с ценами</button></div>
+    <p class="dim" id="note" style="font-size:14.5px"></p>
+  </section>
+</main>
+<div class="w" id="msg" role="status" hidden></div>
+
+<style>
+#msg{margin-top:12px}#msg>div{border:1px solid var(--line);border-left:5px solid var(--y);border-radius:8px;padding:11px 14px;font-size:15px;display:flex;gap:12px;align-items:flex-start}#msg>div>span{flex:1;white-space:pre-line;overflow-wrap:anywhere}#msg.bad>div{border-left-color:var(--bad)}#msg button{border:0;background:none;font-size:22px;line-height:1;min-width:32px;min-height:32px;cursor:pointer;color:var(--dim)}
+#sum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;padding-top:16px;padding-bottom:14px}
+#tot{background:var(--y);color:var(--yi);border-radius:12px;padding:13px 20px}#tot b{display:block;font-size:clamp(29px,4.4vw,42px);line-height:1.1;font-weight:800;letter-spacing:-.02em;white-space:nowrap}#tot span{font-size:14px;display:block}
+#flt{display:flex;flex-wrap:wrap;gap:7px}#flt button{min-height:44px;border:1px solid var(--line);background:none;border-radius:22px;padding:0 15px;font-size:14.5px;cursor:pointer}#flt button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#flt b{font-weight:800}
+#set{display:grid;grid-template-columns:2fr 1fr 110px 110px 1.4fr;gap:10px;padding-bottom:14px}#set label{font-size:13.5px;color:var(--dim)}#set .in{color:var(--ink);margin-top:3px}
+#act{padding-bottom:6px}#more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--dim);width:fit-content}
+#prog{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:10px}#prog i{display:block;height:100%;background:var(--y);width:0;transition:width .3s}
+@media(max-width:760px){#sum{grid-template-columns:minmax(0,1fr);gap:12px}#set{grid-template-columns:1fr 1fr}#set label:first-child,#set label:last-child{grid-column:1/-1}}
+</style>
+<section id="work" hidden>
+  <div class="w" id="sum"><div id="tot"><span id="totL">Закупка</span><b class="num" id="totV">0 ₸</b><span id="totS"></span></div><div id="flt" role="group" aria-label="Показать"></div></div>
+  <div class="w" id="act"><div class="row"><button class="b go" id="bFind">Найти цены</button><button class="b" id="bStop" hidden>Остановить</button><button class="b" id="bAsk">Задание для нейронки</button><button class="b" id="bAns">Вставить ответ</button></div><div id="prog" hidden><i></i></div></div>
+  <details class="w" id="more"><summary>Настройки, прайс и письмо</summary>
+  <div id="set">
+    <label>Название<input class="in" id="fTitle"></label><label>Город<input class="in" id="fCity"></label><label>Наценка, %<input class="in num" id="fMk" inputmode="decimal"></label><label>НДС сверху, %<input class="in num" id="fVat" inputmode="decimal"></label><label>Брать у<select class="in" id="fSel"></select></label>
+  </div>
+  <div class="row" style="padding-bottom:14px"><label class="b" style="display:inline-flex;align-items:center" for="fPrice">Прайс поставщика</label><input type="file" id="fPrice" accept=".xlsx,.xlsm,.csv" style="position:absolute;opacity:0;width:1px;height:1px"><button class="b" id="bMail">Письмо поставщику</button></div></details>
+<style>
+.it{border-top:1px solid var(--line)}.it.open{background:var(--soft);margin:0 -10px;padding:0 10px}
+.ih{display:grid;grid-template-columns:34px minmax(0,1fr) 128px 116px 132px 190px;gap:12px;align-items:center;padding-top:10px;padding-bottom:10px}
+.ih .n{color:var(--dim);font-size:14px}.ih .nm{font-weight:600;line-height:1.35;overflow-wrap:anywhere}.ih .nm small{display:block;font-weight:500;color:var(--dim);font-size:13.5px}
+.ih .q{display:flex;align-items:center;gap:6px}.ih .q input{width:78px;text-align:right;min-height:40px}.ih .r{text-align:right;white-space:nowrap}.ih .r.s{font-weight:700}
+.sel{min-height:44px;width:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:5px 11px;text-align:left;font-size:14px;line-height:1.25;cursor:pointer;overflow:hidden}.sel b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sel span{font-size:13px}
+.sel.ok span{color:var(--ok)}.sel.warn{border-color:var(--warn)}.sel.warn span{color:var(--warn)}.sel.none span{color:var(--bad)}
+.sec{font-weight:800;font-size:17px;padding-top:20px;padding-bottom:7px}
+.of{padding:2px 0 16px 46px;display:grid;gap:8px}.o{display:grid;grid-template-columns:22px 124px minmax(0,1fr);gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px 13px;cursor:pointer;align-items:start}.o:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.o input{width:19px;height:19px;margin:3px 0 0;accent-color:var(--ink)}
+.o .p{font-weight:800;font-size:18px;line-height:1.35}.o .p small{display:block;font-weight:500;font-size:13px;color:var(--dim)}.o .d{font-size:14.5px;overflow-wrap:anywhere}.o .d b{font-weight:700}.o .y{color:var(--warn)}.o .x{color:var(--bad)}.o.no{cursor:default;opacity:.85}
+.of details summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600;color:var(--dim)}.of details[open]{display:grid;gap:8px}
+.own{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14.5px}.own input{width:130px}.own .nmx{flex:1 1 300px;width:auto}
+@media(max-width:900px){.ih{grid-template-columns:26px minmax(0,1fr) auto;gap:7px 10px}.ih .nm{grid-column:2/-1}.ih .q{grid-column:2}.ih .r{grid-column:3}.ih .r.pr{display:none}.sel{grid-column:2/-1}.of{padding-left:0}.o{grid-template-columns:22px minmax(0,1fr)}.o .d{grid-column:2}}
+</style>
+  <div class="w" id="list"></div>
+  <div class="w" style="padding-top:14px;padding-bottom:50px"><button class="b" id="bAdd">Добавить позицию</button><p class="dim" id="skip" style="font-size:14.5px;white-space:pre-line"></p></div>
+</section>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:20px;width:min(680px,94vw);max-height:90vh}dialog::backdrop{background:#0009}dialog h2{margin:0 0 8px;font-size:21px}dialog textarea{min-height:240px;font-size:14.5px;line-height:1.45;margin:10px 0}
+</style>
+<dialog id="dlg"><h2 id="dH"></h2><p id="dP" style="margin:0"></p><textarea class="in" id="dT"></textarea><div class="row"><button class="b go" id="dOk"></button><button class="b" id="dNo">Закрыть</button></div></dialog>
+<script src="../src/pst.js"></script><script src="../src/files.js"></script><script src="demo.js"></script><script src="app.js"></script>
+</body>
+</html>
