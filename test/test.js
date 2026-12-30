@@ -4,7 +4,7 @@ const fs = require('fs'),
   os = require('os'),
   path = require('path'),
   { execFileSync } = require('child_process'),
-  { P, F, X, pdfLib } = require('../pst.js');
+  { P, F, X, B, pdfLib } = require('../pst.js');
 let ok = 0,
   bad = 0;
 const T = async (n, f) => {
@@ -115,6 +115,101 @@ const QTY = [1, 1, 3, 4, 9, 118, 187.5, 20, 25, 14, 1200, 12];
     if (k.some((r) => r.includes('Пустая'))) throw new Error('работа без цены попала в КП');
     eq(z.find((r) => r[1] === 'Материалы и работы')[10], 193000);
   });
+  const real = () => {
+    const items = P.fromText(fs.readFileSync(path.join(__dirname, '..', 'examples', 'spec.txt'), 'utf8')).items;
+    P.applyAnswer(items, fs.readFileSync(path.join(__dirname, '..', 'examples', 'offers-2026-12-30.json'), 'utf8'), { date: '30.12.2026' });
+    return items;
+  };
+  const bare = () => real().map((it) => ({ ...it, offers: [], pick: -1 }));
+  await T('база: новый список получает те же цены, старые сами не выбираются', () => {
+    const a = real(),
+      b = B.fresh(),
+      c = bare(),
+      d = bare();
+    eq(B.learn(b, a, '30.12.2026'), b.list.length);
+    eq(B.learn(b, c, '31.12.2026'), 0);
+    B.apply(b, c, '29.01.2027');
+    eq(c.map(P.priceOf), a.map(P.priceOf));
+    eq(B.apply(b, d, '30.01.2027'), 0);
+    eq(P.totals(d).buy, 0);
+    if (!d[0].offers[0].why.some((w) => w.includes('30.12.2026, старая'))) throw new Error('старая цена не помечена');
+    eq(B.learn(b, c, '29.01.2027'), 0); // цена из базы не становится свежей сама
+  });
+  await T('база: своя цена, похожий товар, свежая вместо старой', () => {
+    const b = B.fresh(),
+      it = (t) => P.fromText(t).items,
+      x = it('Кабель ВВГнг(А)-LS 3х2,5 100 м');
+    x[0].own = 510;
+    B.own(b, x[0], '01.12.2026');
+    const y = it('Кабель ВВГнг(А)-LS 3х2,5 40 м\nКабель ВВГнг(А)-FRLS 3х2,5 40 м\nКабель ВВГнг(А)-LS 3х1,5 40 м');
+    eq(B.apply(b, y, '05.12.2026'), 1);
+    eq(y.map(P.priceOf), [510, null, null]);
+    B.put(b, [{ name: 'Кабель ВВГнг(А)-LS 3х2,5', unit: 'м', price: 400, seller: 'А', date: '01.10.2026' }]);
+    B.put(b, [{ name: 'Кабель ВВГнг(А)-LS 3х2,5', unit: 'м', price: 480, seller: 'А', date: '04.12.2026' }]);
+    B.put(b, [{ name: 'Кабель ВВГнг(А)-LS 3х2,5', unit: 'м', price: 300, seller: 'А', date: '01.09.2026' }]);
+    eq(b.list.map((e) => e.price), [510, 480]);
+    B.refresh(b, y, '05.12.2026');
+    eq(P.priceOf(y[0]), 480);
+    P.setOffers(y[0], [{ seller: 'А', title: 'Кабель ВВГнг(А)-LS 3х2,5', price: 530, unit: 'м' }], true);
+    eq(y[0].offers.map((o) => [o.seller, o.price]), [['Своя цена', 510], ['А', 530]]);
+  });
+  await T('база: выбор человека не сбивается, наименьший заказ помнится', () => {
+    const b = B.fresh(),
+      n = 'Автомат 1P C16 6 кА',
+      it = P.fromText(n + ' 4 шт').items;
+    B.put(b, [{ name: n, unit: 'шт', price: 900, seller: 'А', date: '01.12.2026' }, { name: n, unit: 'шт', price: 1000, seller: 'Б', date: '01.12.2026' }, { name: n, unit: 'шт', price: 500, seller: 'В', date: '01.12.2026', min: 10 }]);
+    B.apply(b, it, '02.12.2026');
+    eq(P.priceOf(it[0]), 900);
+    it[0].pick = it[0].offers.findIndex((o) => o.seller === 'Б');
+    it[0].hand = true;
+    b.list[1].price = 1100;
+    B.refresh(b, it, '02.12.2026');
+    eq(P.priceOf(it[0]), 1100);
+    b.list.splice(1, 1);
+    B.refresh(b, it, '02.12.2026');
+    eq(P.priceOf(it[0]), 900);
+    b.on = false;
+    B.refresh(b, it, '02.12.2026');
+    eq([it[0].offers.length, P.priceOf(it[0])], [0, null]);
+  });
+  await T('монтаж по расценкам: каждый товар к своей работе', () => {
+    const r = B.fresh().rates;
+    r.forEach((x, i) => (x.price = i + 1));
+    const of = (t) => {
+      const l = B.labor(P.fromText(t).items, r);
+      return l.works.length ? [l.works[0].price, l.works[0].qty] : l.miss[0].why;
+    };
+    eq(of('Кабель ВВГнг(А)-LS 3х4 10 м'), [1, 10]);
+    eq(of('Кабель ВВГнг(А)-LS 5х6 0,2 км'), [2, 200]);
+    eq(of('Кабель ВВГнг(А)-LS 5х25 10 м'), [3, 10]);
+    eq(of('Кабель ВВГнг 10 м'), 'в названии нет сечения');
+    eq(of('Кабель-канал 40х25 10 м'), [5, 10]);
+    eq(of('Щит распределительный навесной 12 модулей IP41 1 шт'), [6, 1]);
+    eq(of('Выключатель автоматический 1P C16 6 кА 4 шт'), [7, 4]);
+    eq(of('Автомат дифференциальный (АВДТ) 1P+N, C16, 30 мА 2 шт'), [8, 2]);
+    eq(of('Выключатель одноклавишный белый 3 шт'), [9, 3]);
+    eq(of('Подрозетник 68х45 мм 5 шт'), [10, 5]);
+    eq(of('Наконечник кабельный ТМЛ 16 10 шт'), 'нет подходящей расценки');
+    eq(of('Труба ПВХ 20 1 уп'), 'в списке «уп», а расценка за «м»');
+    r.unshift({ name: 'Трёхполюсный', unit: 'шт', price: 99, find: 'автомат 3P' });
+    eq(of('Автомат 3P C25 2 шт'), [99, 2]);
+    eq(of('Автомат 1P C25 2 шт'), [7, 2]);
+    r[0].price = 0;
+    eq(of('Автомат 3P C25 2 шт'), 'не указана цена: Трёхполюсный');
+  });
+  await T('база в Excel туда и обратно, обычный прайс, мусор в хранилище', async () => {
+    const b = B.fresh();
+    B.learn(b, real(), '30.12.2026');
+    B.put(b, [{ name: '=1+1 <x> & "y"', unit: 'м', price: 1.05, seller: 'А', date: '01.01.2027', min: 5, minSum: 1000 }]);
+    b.rates[0].price = 450.5;
+    const o = await B.open('база.xlsx', B.save(b), '01.01.2027');
+    eq(o.list, b.list);
+    eq(o.rates, b.rates);
+    const c = await B.open('Склад.csv', new TextEncoder().encode('Наименование;Ед.;Цена\nКабель ВВГнг(А)-LS 3х2,5;м;500'), '01.01.2027');
+    eq(c.list, [{ name: 'Кабель ВВГнг(А)-LS 3х2,5', unit: 'м', price: 500, seller: 'Склад', date: '01.01.2027', url: '' }]);
+    for (const x of [null, 5, [], { list: 7, rates: [null, 3], days: -1 }, { list: [null, { name: 'а' }, { price: 5 }, { name: 'б', price: '12,5', url: 'javascript:alert(1)' }] }]) B.tidy(x);
+    eq(B.tidy({ list: [{ name: 'б', price: '12,5', url: 'javascript:1' }] }).list[0], { name: 'б', unit: 'шт', price: 12.5, seller: 'Своя цена', date: '', url: '' });
+  });
   await T('испорченные файлы дают понятную ошибку', async () => {
     const b = fs.readFileSync(path.join(__dirname, 'files', 'spec.xlsx'));
     let n = 0;
@@ -139,6 +234,8 @@ const QTY = [1, 1, 3, 4, 9, 118, 187.5, 20, 25, 14, 1200, 12];
     if (!R('pick', 'p.json', '20', '95').includes('С ценой 14 из 20')) throw new Error('own');
     R('report', 'p.json', '-o', 'r.xlsx', '--markup', '15');
     fs.writeFileSync(path.join(d, 'c.json'), JSON.stringify({ company: 'ТОО Проба', number: '7' }));
+    R('base', 'p.json', 'b.xlsx');
+    if (!(await F.xlsx(new Uint8Array(fs.readFileSync(path.join(d, 'b.xlsx'))))).some((x) => x.name === 'Монтаж')) throw new Error('нет листа расценок');
     R('offer', 'p.json', '-o', 'k.xlsx', '--data', 'c.json');
     eq((await F.xlsx(new Uint8Array(fs.readFileSync(path.join(d, 'k.xlsx')))))[0].rows[0][0], 'ТОО Проба');
     eq((await F.xlsx(new Uint8Array(fs.readFileSync(path.join(d, 'r.xlsx'))))).length, 3);

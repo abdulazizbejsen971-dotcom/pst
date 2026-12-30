@@ -4,7 +4,7 @@
   else root.PST = f();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const version = '1.3.0';
+  const version = '1.4.0';
   /* ── Текст ── */
   const clean = (s) => String(s ?? '').replace(/[\u00a0\u2007\u202f\s]+/g, ' ').trim();
   const LOOK = { a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', k: 'к', m: 'м', o: 'о', p: 'р', t: 'т', x: 'х', y: 'у' };
@@ -144,9 +144,9 @@
   const words = (s) => [...new Set((s.match(/[а-яa-z]{3,}/g) || []).filter((w) => !STOP.has(w)).map(stem))];
 
   /* сличение: то же самое, сомнительно или другое */
-  function match(item, title) {
+  function match(item, title, ready) {
     const a = item.a || attrs(item.full || item.name),
-      b = attrs(title),
+      b = ready || attrs(title),
       why = [];
     let no = false;
     const bad = (t) => {
@@ -382,6 +382,8 @@
       stock: o.stock === false ? false : o.stock === true ? true : null,
       vat: o.vat === true || o.vat === false ? o.vat : null,
       src: o.src || 'поиск',
+      ...(o.stale ? { stale: o.stale } : {}),
+      ...(o.same ? { same: true } : {}),
     };
     const w = [];
     if (x.price0 === null || x.price0 <= 0) return null;
@@ -396,12 +398,13 @@
     } else if (u && u !== item.unit && !(['шт', 'компл'].includes(u) && ['шт', 'компл'].includes(item.unit)) && !(x.pack > 1)) w.push(`цена за «${u}», а нужно за «${item.unit}»`);
     else if (!u) w.push(`не указано, за что цена: за «${item.unit}»?`);
     x.price = Math.round(p * 100) / 100;
-    const m = match(item, x.title || '');
+    const m = x.same && norm(x.title) === norm(item.full) ? { v: 'ok', why: [] } : match(item, x.title || '');
     if (m.v !== 'no') {
       if (x.from) w.push('цена «от», точная у продавца');
       if (x.min && x.min > item.qty) w.push(`продают от ${x.min} ${item.unit}, а нужно ${item.qty}`);
       if (x.minSum && x.minSum > x.price * item.qty) w.push(`у продавца заказ от ${x.minSum.toLocaleString('ru-RU')} ₸`);
       if (x.stock === false) w.push('нет в наличии');
+      if (x.stale) w.push(x.stale);
       if (o.seen === false) w.push('ссылку поиск не подтвердил, открой и проверь');
     }
     x.v = m.v === 'no' ? 'no' : m.v === 'doubt' || w.length ? 'doubt' : 'ok';
@@ -429,13 +432,20 @@
   }
   function setOffers(item, list, keep) {
     const seen = new Set(),
-      add = [...(keep ? item.offers || [] : []), ...list.map((o) => offer(item, o)).filter(Boolean)].filter((o) => {
+      got = list.map((o) => offer(item, o)).filter(Boolean),
+      who = (o) => norm(o.seller) + '|' + norm(o.title),
+      now = new Set(got.filter((o) => o.src !== 'база').map(who)),
+      /* свежая цена того же продавца заменяет цену из базы */
+      add = [...(keep ? (item.offers || []).filter((o) => o.src !== 'база' || !now.has(who(o))) : []), ...got].filter((o) => {
         const k = (o.url || o.seller) + '|' + o.price0 + '|' + (o.url ? '' : o.title);
         return seen.has(k) ? false : seen.add(k);
       });
     const old = keep && item.offers && item.pick >= 0 ? item.offers[item.pick] : null;
     item.offers = outliers(add).sort((a, b) => rank[a.v] - rank[b.v] || (a.price || 1e15) - (b.price || 1e15));
-    if (old && item.hand) item.pick = item.offers.findIndex((o) => o === old || (o.url === old.url && o.seller === old.seller && o.price === old.price));
+    if (old && item.hand) {
+      item.pick = item.offers.findIndex((o) => o === old || (o.url === old.url && o.seller === old.seller && o.price === old.price));
+      if (item.pick < 0) item.pick = item.offers.findIndex((o) => who(o) === who(old));
+    }
     else item.pick = item.offers.length && item.offers[0].v === 'ok' ? 0 : -1;
     return item;
   }

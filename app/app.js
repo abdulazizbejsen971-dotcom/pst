@@ -6,7 +6,9 @@
     X = self.PSTReport,
     $ = (i) => document.getElementById(i),
     KEY = 'pst.v1',
-    CO = 'pst.company';
+    CO = 'pst.company',
+    G = self.PSTBase,
+    BK = 'pst.base';
   const el = (t, p = {}, ...k) => {
     const e = document.createElement(t);
     for (const [a, v] of Object.entries(p)) a in e && a !== 'list' ? (e[a] = v) : e.setAttribute(a, v);
@@ -23,8 +25,17 @@
     search = false,
     photo = false,
     dl = null,
-    stop = null;
+    stop = null,
+    B = G.fresh(); // база цен и расценки
   const hosted = !!self.claude;
+
+  const localStorageGet = (k) => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  };
 
   /* ── Сообщения ── */
   function say(t, bad) {
@@ -39,6 +50,25 @@
       localStorage.setItem(KEY, JSON.stringify(S));
     } catch {}
   };
+
+  const keep = () => {
+    try {
+      localStorage.setItem(BK, JSON.stringify(B));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const readBase = (t) => {
+    try {
+      const o = JSON.parse(t);
+      if (o) B = G.tidy(o);
+    } catch {}
+  };
+  /* запомнить найденное; пример в базу не попадает */
+  const learn = (L) => !S.demo && G.learn(B, L, today()) && keep();
+  /* проект вместе с работами по расценкам */
+  const full = () => ({ ...S, works: [...(S.labor ? G.labor(S.items, B.rates).works : []), ...(S.works || [])] });
 
   /* ── Открыть файл ── */
   const pdfLib = async () => {
@@ -82,14 +112,17 @@
       say('Не получилось открыть: ' + (e.message || e.code || e), 1);
     }
   }
-  function start(r, title) {
+  function start(r, title, from) {
     if (!r.items.length) return say('Позиций с количеством нет. Нужны столбцы «Наименование» и «Кол.» или строки вида «Кабель ВВГнг 3х2,5 100 м».', 1);
-    S = { ...S, items: r.items, title: title || 'Спецификация', skipped: r.skipped || [], works: [] };
+    const old = S;
+    S = { ...S, items: r.items, title: title || 'Спецификация', skipped: r.skipped || [], works: [], demo: false };
+    const hit = B.on ? G.apply(B, S.items, today()) : 0;
     open.clear();
     filter = '';
     show();
     const n = r.items.length;
-    say(r.byAi || S.skipped.length ? `Позиций: ${n}.${r.byAi ? ' Сверь список с документом.' : ''}${S.skipped.length ? ` Не прочитано строк: ${S.skipped.length}. Они под таблицей.` : ''}` : '');
+    say([from || '', r.byAi || S.skipped.length ? `Позиций: ${n}.` : '', r.byAi ? 'Сверь список с документом.' : '', S.skipped.length ? `Не прочитано строк: ${S.skipped.length}. Они под таблицей.` : '', hit ? `Цены из твоей базы: ${hit} из ${n}.` : ''].filter(Boolean).join(' '));
+    if (from && old.items.length) $('msg').firstChild.firstChild.after(el('button', { className: 't', textContent: 'Вернуть прежний список', onclick: () => ((S = old), open.clear(), show(), say('')) }));
     save();
   }
 
@@ -112,8 +145,9 @@
     $('cMk').value = S.markup ? ru(S.markup) : '0';
     $('cVatOn').checked = S.vat > 0;
     $('cVat').value = ru(S.vat || 16);
-    const B = $('cW');
-    B.textContent = '';
+    $('cLab').checked = !!S.labor;
+    const W = $('cW');
+    W.textContent = '';
     for (const w of S.works || []) {
       const num = (k, label) => {
         const i = el('input', { className: 'in num', value: w[k] ? ru(w[k]) : '', inputMode: 'decimal', ariaLabel: label, placeholder: k === 'qty' ? 'кол.' : w.unit === '%' ? 'от материалов' : 'цена, ₸' });
@@ -137,12 +171,22 @@
         totals();
         $('cW').children[S.works.indexOf(w)].querySelector('select').focus();
       };
-      B.append(el('div', { className: 'wk' }, nm, q, un, num('price', w.unit === '%' ? 'Процент от материалов' : 'Цена'), el('b', { className: 'num' }), el('button', { type: 'button', className: 'x', textContent: '×', ariaLabel: 'Удалить работу', onclick: () => (S.works.splice(S.works.indexOf(w), 1), calc(), totals(), $('bWork').focus()) })));
+      W.append(el('div', { className: 'wk' }, nm, q, un, num('price', w.unit === '%' ? 'Процент от материалов' : 'Цена'), el('b', { className: 'num' }), el('button', { type: 'button', className: 'x', textContent: '×', ariaLabel: 'Удалить работу', onclick: () => (S.works.splice(S.works.indexOf(w), 1), calc(), totals(), $('bWork').focus()) })));
     }
   }
   function totals() {
-    const t = P.totals(S.items, S),
+    const t = P.totals(S.items, full()),
       no = t.c['реши'] + t.c['нет цены'];
+    const J = $('cL');
+    J.textContent = '';
+    $('cLabS').textContent = '';
+    if (S.labor) {
+      const l = G.labor(S.items, B.rates);
+      const w = P.works({ works: l.works }, t.sell);
+      $('cLabS').textContent = money(w.reduce((a, x) => P.r2(a + x.sum), 0));
+      for (const x of w) J.append(el('div', { className: 'lb' }, el('span', { textContent: x.name }), el('span', { className: 'num', textContent: `${ru(x.qty)} ${x.unit} × ${money(x.price)}` }), el('span', { className: 'num', textContent: money(x.sum) })));
+      if (l.miss.length) J.append(el('details', {}, el('summary', { textContent: `Работа не посчитана, позиций: ${l.miss.length}` }), ...l.miss.map((m) => el('div', { textContent: `${m.n}. ${m.name}: ${m.why}` }))));
+    }
     $('cBuy').textContent = money(t.buy);
     $('cMkS').textContent = t.sell - t.buy ? money(P.r2(t.sell - t.buy)) : '';
     (S.works || []).forEach((w, i) => {
@@ -231,22 +275,23 @@
     return c;
   }
   function offers(it, c) {
-    const B = el('div', { className: 'of' }),
+    const box = el('div', { className: 'of' }),
       all = it.offers || [],
       one = (o, i) => {
-        const r = el('input', { type: 'radio', name: 'o' + it.n, checked: it.pick === i && !(it.own > 0), disabled: o.v === 'no' && o.price === null, onchange: () => ((it.pick = i), (it.own = 0), (it.hand = true), redo(it, c)) });
-        const d = el('div', { className: 'd' }, o.seller, el('div', {}, (o.title || '') + ' ', o.url ? el('a', { href: o.url, target: '_blank', rel: 'noopener noreferrer', textContent: 'сайт' }) : ''));
+        const r = el('input', { type: 'radio', name: 'o' + it.n, checked: it.pick === i && !(it.own > 0), disabled: o.v === 'no' && o.price === null, onchange: () => ((it.pick = i), (it.own = 0), (it.hand = true), learn([it]), redo(it, c)) });
+        const d = el('div', { className: 'd' }, o.seller, el('div', {}, (o.src === 'база' ? `Из базы, ${o.date || 'без даты'}. ` : '') + (o.title || '') + ' ', o.url ? el('a', { href: o.url, target: '_blank', rel: 'noopener noreferrer', textContent: 'сайт' }) : ''));
         const w = [...o.why, o.pack > 1 ? `на сайте ${money(o.price0)} за ${o.pack} ${it.unit}` : ''].filter(Boolean).join('; ');
         if (w) d.append(el('div', { className: 'y', textContent: w[0].toUpperCase() + w.slice(1) }));
         return el('label', { className: 'o ' + o.v }, r, el('div', { className: 'p num', textContent: money(o.price) }), d);
       };
-    all.forEach((o, i) => o.v !== 'no' && B.append(one(o, i)));
+    all.forEach((o, i) => o.v !== 'no' && box.append(one(o, i)));
     const no = all.map((o, i) => [o, i]).filter(([o]) => o.v === 'no');
-    if (no.length) B.append(el('details', { open: no.some(([, i]) => i === it.pick) }, el('summary', { textContent: `Другой товар: ${no.length}` }), ...no.map(([o, i]) => one(o, i))));
+    if (no.length) box.append(el('details', { open: no.some(([, i]) => i === it.pick) }, el('summary', { textContent: `Другой товар: ${no.length}` }), ...no.map(([o, i]) => one(o, i))));
         const own = el('input', { className: 'in num', value: it.own ? ru(it.own) : '', inputMode: 'decimal', ariaLabel: 'Своя цена за ' + it.unit });
     own.onchange = () => {
       const v = P.num(own.value);
       it.own = v > 0 ? v : 0;
+      if (!S.demo && G.own(B, it, today())) keep();
       redo(it, c);
     };
     const nm = el('input', { className: 'in nmx', value: it.full, ariaLabel: 'Название позиции' });
@@ -257,10 +302,11 @@
       it.a = P.attrs(it.full);
       it.hand = false;
       if (all.length) P.setOffers(it, all.map((o) => ({ ...o, price: o.price0, unit: o.unit0 }))), P.copper(S.items);
+      if (B.on && !S.demo) G.apply(B, [it], today());
       redo(it, c);
     };
     const s = encodeURIComponent(it.full.slice(0, 90));
-    B.append(
+    box.append(
       el('div', { className: 'ed' }, el('label', {}, `Своя цена за ${it.unit}, ₸`, own), el('label', {}, 'Наименование', nm)),
       el(
         'div',
@@ -281,7 +327,7 @@
         }),
       ),
     );
-    return B;
+    return box;
   }
 
   /* ── Поиск цен ── */
@@ -313,6 +359,7 @@
               const src = (r.sources || []).filter((s) => /^https?:/.test(s.url));
               const n = P.applyAnswer(S.items, r.text, { date: today(), sources: src, only: g, keep: true });
               if (!n) empty++;
+              learn(g);
               break;
             } catch (e) {
               if (my.signal.aborted) break;
@@ -403,7 +450,7 @@
   };
   $('bDemo').onclick = () => {
     const d = JSON.parse(JSON.stringify(self.PSTDemo));
-    S = { ...S, ...d, skipped: [], works: [] };
+    S = { ...S, ...d, skipped: [], works: [], demo: true };
     show();
     say('Цены примера взяты с сайтов поставщиков 30.12.2026.');
   };
@@ -438,7 +485,7 @@
   $('bBuy').onclick = $('bBuyP').onclick = (e) => {
     shut();
     pdf = e.currentTarget.id === 'bBuyP';
-    give(file('закупка'), X.purchase(S.items, { ...S, date: today(), pdf }));
+    give(file('закупка'), X.purchase(S.items, { ...full(), date: today(), pdf }));
   };
   const FORM = [
     ['Заказчику'],
@@ -460,7 +507,7 @@
   ];
   const OWN = ['company', 'bin', 'phone', 'email', 'address', 'post', 'boss', 'pay', 'delivery'];
   const kpSum = () => {
-    const t = P.totals(S.items, S);
+    const t = P.totals(S.items, full());
     $('kpS').textContent = `${S.vat ? 'Итого с НДС' : 'Итого'} ${money(t.all)}`;
   };
   $('bKp').onclick = $('bKpP').onclick = (e) => {
@@ -493,7 +540,7 @@
       localStorage.setItem(CO, JSON.stringify(Object.fromEntries(OWN.map((k) => [k, S.co[k] || '']))));
     } catch {}
     $('kp').close();
-    give(file('КП'), X.offer(S.items, { ...S, date: today(), pdf }));
+    give(file('КП'), X.offer(S.items, { ...full(), date: today(), pdf }));
   };
   $('bFind').onclick = () => find();
   $('bStop').onclick = () => stop && stop.abort();
@@ -506,6 +553,7 @@
     dlg('Вставить цены', 'Вставь ответ целиком.', '', 'Вставить', () => {
       try {
         const n = P.applyAnswer(S.items, $('dT').value, { date: today(), keep: true });
+        learn(S.items);
         $('dlg').close();
         list();
         totals();
@@ -527,6 +575,7 @@
     try {
       const r = await F.read(f.name, new Uint8Array(await f.arrayBuffer()), pdfLib),
         q = P.fromPrice(S.items, r.rows || [], f.name.replace(/\.\w+$/, ''), today());
+      learn(S.items);
       list();
       totals();
       say(q.rows ? `Строк с ценой: ${q.rows}. Подошло позиций: ${q.hit}.` : 'В прайсе нужны столбцы «Наименование» и «Цена».', !q.rows);
@@ -587,16 +636,179 @@
     totals();
   };
 
+  /* ── Настройки: база цен и расценки ── */
+  let tab = 'P',
+    look = '',
+    dirty = false;
+  const LIM = 60;
+  const note = (t) => ($('sM').textContent = t || '');
+  const mark = () => {
+    dirty = true;
+    if (!keep()) note('Не сохранилось: в браузере нет места');
+  };
+  const numIn = (o, k, label, after) => {
+    const i = el('input', { className: 'in num', value: o[k] ? ru(o[k]) : '', inputMode: 'decimal', ariaLabel: label, placeholder: 'цена, ₸' });
+    i.onchange = () => {
+      const v = P.num(i.value || '0');
+      if (v === null || v < 0) return (i.value = o[k] ? ru(o[k]) : '');
+      o[k] = P.r2(v);
+      after && after();
+      mark();
+    };
+    return i;
+  };
+  const txtIn = (o, k, label, ph) => el('input', { className: 'in', value: o[k] || '', ariaLabel: label, placeholder: ph || '', onchange: (e) => ((o[k] = P.clean(e.target.value)), k === 'name' && delete o.for, mark()) });
+  const unitIn = (o) => {
+    const U = [...new Set(['м', 'шт', 'компл', 'уп', 'км', 'кг', 'м²', o.unit])];
+    const s = el('select', { className: 'in', ariaLabel: 'Единица' }, ...U.map((u) => el('option', { value: u, textContent: u })));
+    s.value = o.unit;
+    s.onchange = () => ((o.unit = s.value), mark());
+    return s;
+  };
+  const del = (L, o, label) => el('button', { type: 'button', className: 'x', textContent: '×', ariaLabel: label, onclick: () => (L.splice(L.indexOf(o), 1), mark(), paint()) });
+  function rowsP() {
+    const R = $('sR'),
+      q = P.norm(look),
+      all = B.list.filter((e) => !q || P.norm(e.name + ' ' + e.seller).includes(q)).reverse(),
+      t = G.day(today());
+    R.textContent = '';
+    for (const e of all.slice(0, LIM)) {
+      const d = G.day(e.date),
+        stale = d === null || t - d > B.days,
+        dt = el('span', { className: 'dt num' + (stale ? ' y' : ''), textContent: e.date || 'без даты' });
+      R.append(
+        el('div', { className: 'pr1' }, txtIn(e, 'name', 'Название товара'), numIn(e, 'price', 'Цена, ₸', () => ((e.date = today()), (dt.textContent = e.date), (dt.className = 'dt num'))), unitIn(e), txtIn(e, 'seller', 'Поставщик'), dt, del(B.list, e, 'Удалить цену')),
+      );
+    }
+    $('sN').textContent = !B.list.length ? 'База пустая. Она пополнится сама, когда найдёшь цены, загрузишь прайс или впишешь свою цену.' : !all.length ? 'Ничего не найдено.' : all.length > LIM ? `Показаны ${LIM} из ${all.length}. Остальные найди поиском.` : `Цен: ${all.length}.`;
+  }
+  let sure = 0;
+  function paint() {
+    const D = $('sB');
+    D.textContent = '';
+    for (const k of ['P', 'R']) $('t' + k).setAttribute('aria-selected', String(tab === k));
+    sure = 0;
+    $('sClr').textContent = tab === 'P' ? 'Очистить базу' : 'Вернуть список по умолчанию';
+    $('sClr').hidden = tab === 'P' && !B.list.length;
+    if (tab === 'P') {
+      const on = el('input', { type: 'checkbox', checked: B.on, id: 'sOn', onchange: (e) => ((B.on = e.target.checked), mark()) }),
+        days = el('input', { className: 'in num', value: B.days, inputMode: 'numeric', ariaLabel: 'Через сколько дней цена старая' });
+      days.onchange = () => {
+        const v = Math.round(P.num(days.value) || 0);
+        if (v < 1 || v > 3650) return (days.value = B.days);
+        B.days = v;
+        mark();
+        rowsP();
+      };
+      const s = el('input', { className: 'in', type: 'search', value: look, placeholder: 'Найти в базе', ariaLabel: 'Найти в базе', oninput: (e) => ((look = e.target.value), rowsP()) });
+      D.append(
+        el('div', { className: 'row so' }, el('label', { className: 'ck' }, on, 'Подставлять цены в новый список'), el('label', { className: 'row' }, 'Цена старая через', days, 'дней')),
+        el('p', { className: 'dim', style: 'font-size:14.5px', textContent: 'Старая цена остаётся в вариантах, но сама не выбирается.' }),
+        s,
+        el('div', { className: 'ph', style: 'margin-top:8px' }, ...['Товар', 'Цена, ₸', 'За', 'Поставщик', 'Дата', ''].map((x) => el('span', { textContent: x }))),
+        el('div', { id: 'sR' }),
+        el('button', { type: 'button', className: 't', textContent: 'Добавить цену', onclick: () => (B.list.push({ name: look && !B.list.some((e) => P.norm(e.name) === P.norm(look)) ? P.clean(look) : 'Новый товар', unit: 'шт', price: 0, seller: G.OWN, date: today(), url: '' }), (look = ''), paint(), $('sR').querySelector('input').select(), (dirty = true)) }),
+        el('p', { className: 'dim', id: 'sN', style: 'font-size:14.5px' }),
+      );
+      rowsP();
+    } else {
+      D.append(
+        el('p', { textContent: 'Впиши свои цены. PST умножит их на количество из спецификации. Строка без цены не считается.' }),
+        el('p', { className: 'dim', style: 'font-size:14.5px', textContent: '«Для чего»: слова из названия товара через запятую. «кабель до 4» значит сечение до 4 мм², «автомат 3P» значит трёхполюсный. Если подходят несколько строк, берётся верхняя.' }),
+        el('div', { className: 'ph rt' }, ...['Работа', 'Цена, ₸', 'За', 'Для чего', ''].map((x) => el('span', { textContent: x }))),
+        ...B.rates.map((r) => el('div', { className: 'pr1 rt' }, txtIn(r, 'name', 'Название работы'), numIn(r, 'price', 'Цена, ₸'), unitIn(r), txtIn(r, 'find', 'Для чего', 'слова из названия'), del(B.rates, r, 'Удалить расценку'))),
+        el('button', { type: 'button', className: 't', textContent: 'Добавить расценку сверху', onclick: () => (B.rates.unshift({ name: '', unit: 'шт', find: '', price: 0 }), mark(), paint(), D.querySelector('.pr1 input').focus()) }),
+      );
+    }
+  }
+  const settings = (t) => {
+    tab = t;
+    look = '';
+    dirty = false;
+    note('');
+    shut();
+    paint();
+    $('set').showModal();
+  };
+  $('bSet').onclick = $('bSet0').onclick = () => settings('P');
+  $('bRates').onclick = () => settings('R');
+  $('tP').onclick = () => ((tab = 'P'), paint());
+  $('tR').onclick = () => ((tab = 'R'), paint());
+  const done = () => {
+    if (!dirty) return;
+    dirty = false;
+    B = G.tidy(B); // выбрасывает строки без названия или цены
+    keep();
+    if (!S.items.length) return;
+    if (!S.demo) G.refresh(B, S.items, today());
+    list();
+    totals();
+  };
+  $('sOk').onclick = () => ($('set').close(), done());
+  $('set').onclose = done;
+  $('sClr').onclick = () => {
+    if (!sure) {
+      sure = 1;
+      $('sClr').textContent = 'Точно? Нажми ещё раз';
+      return;
+    }
+    if (tab === 'P') B.list = [];
+    else B.rates = G.fresh().rates;
+    mark();
+    paint();
+  };
+  $('sDl').onclick = () => give('PST база цен и расценки.xlsx', G.save(G.tidy(B)));
+  $('fBase').onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const r = await G.open(f.name, new Uint8Array(await f.arrayBuffer()), today()),
+        n = G.put(B, r.list);
+      if (r.rates && r.rates.length) B.rates = r.rates;
+      mark();
+      paint();
+      note(n || (r.rates && r.rates.length) ? `Загружено цен: ${n}${r.rates && r.rates.length ? `, расценок: ${r.rates.length}` : ''}` : 'Нужны столбцы «Наименование» и «Цена»');
+    } catch (x) {
+      note('Файл не открылся: ' + x.message);
+    }
+  };
+  $('cLab').onchange = (e) => {
+    S.labor = e.target.checked;
+    totals();
+    if (S.labor && !B.rates.some((r) => r.price > 0)) settings('R');
+  };
+
   /* ── Запуск ── */
+  readBase(localStorageGet(BK));
+  addEventListener('storage', (e) => e.key === BK && e.newValue && !$('set').open && (readBase(e.newValue), S.items.length && totals()));
+  /* спецификация из AutoCraft приходит в адресе после #spec= и на сервер не попадает */
+  function inbox() {
+    const m = /^#spec=([\w-]+)$/.exec(location.hash);
+    if (!m) return;
+    try {
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch {}
+    try {
+      const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
+      const rows = d.rows.slice(0, 2000).map((r) => r.slice(0, 3).map((c) => (typeof c === 'number' ? c : String(c ?? '').slice(0, 300))));
+      start(P.fromRows([['Наименование', 'Ед.', 'Кол.'], ...rows]), P.clean(String(d.title || '')).slice(0, 120), 'Спецификация из AutoCraft.');
+    } catch {
+      say('Ссылка из AutoCraft повреждена. Сохрани там CSV и открой его здесь.', 1);
+    }
+  }
+  addEventListener('hashchange', inbox);
   const hot = self.claude && self.claude.hot;
   try {
     const o = JSON.parse(localStorage.getItem(KEY));
     if (o && Array.isArray(o.items)) S = { ...S, ...o };
   } catch {}
-  if (hot && hot.snapshot) hot.snapshot(() => ({ S }));
+  if (hot && hot.snapshot) hot.snapshot(() => ({ S, B }));
   const boot = (d) => {
     if (d && d.S && Array.isArray(d.S.items)) S = d.S;
+    if (d && d.B) B = G.tidy(d.B);
     show();
+    inbox();
   };
   hot && hot.ready ? hot.ready(boot) : boot(hot && hot.data);
   const mode = () => {

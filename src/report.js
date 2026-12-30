@@ -145,7 +145,7 @@
     const t = P.totals(items, o),
       IN = o.pdf ? INK : BLUE,
       inp = { c: IN, bg: 'FFFFFF', h: 'right', n: PCT, bt: HAIR, t: HAIR, l: HAIR, r: HAIR };
-    const sub = `Цены с сайтов на ${o.date || ''}${o.city ? ', ' + o.city : ''}. Перед оплатой подтверди у продавца цену, НДС и наличие.`;
+    const sub = `Составлено ${o.date || ''}${o.city ? ', ' + o.city : ''}`.replace(/ $/, '') + '. Дата каждой цены в таблице. Перед оплатой подтверди у продавца цену, НДС и наличие.';
     const top = (title, n) => [[cell(title, { b: 1, sz: 15 })], [cell(sub, { sz: 9, c: DIM })], row(n, { bt: RULE }), []],
       hs = () => [26, 16, 8, 10];
     /* лист 1 */

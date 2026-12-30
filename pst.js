@@ -5,7 +5,8 @@
    node pst.js prices проект.json ответ.json              принять найденные цены и проверить товары
    node pst.js price проект.json прайс.xlsx               взять цены из прайса поставщика
    node pst.js pick проект.json 3 "Поставщик"|2500        сменить поставщика или вписать свою цену
-   node pst.js report проект.json -o закупка.xlsx [--markup 15] [--vat 16] [--work "Монтаж=30%"]     для себя: цены, поставщики, сравнение
+   node pst.js base проект.json база.xlsx                подставить цены из своей базы и дописать в неё новые
+   node pst.js report проект.json -o закупка.xlsx [--markup 15] [--vat 16] [--work "Монтаж=30%"] [--rates база.xlsx]     для себя: цены, поставщики, сравнение
    node pst.js offer проект.json -o КП.xlsx [--data реквизиты.json]            для заказчика: без поставщиков и наценки
      имя файла с .pdf вместо .xlsx даст PDF
      поля реквизитов: company bin address phone email post boss client object number valid pay delivery note */
@@ -14,7 +15,8 @@ const fs = require('fs'),
   path = require('path'),
   P = require('./src/pst.js'),
   F = require('./src/files.js'),
-  X = require('./src/report.js');
+  X = require('./src/report.js'),
+  B = require('./src/base.js');
 const pdfLib = async () => {
   /* рисовать не нужно, только текст: хватает пустых заглушек */
   globalThis.DOMMatrix ??= class DOMMatrix {};
@@ -32,7 +34,7 @@ const pdfLib = async () => {
     console.log = l;
   }
 };
-module.exports = { P, F, X, pdfLib };
+module.exports = { P, F, X, B, pdfLib };
 if (require.main !== module) return;
 const [cmd, ...a] = process.argv.slice(2),
   opt = (n, d) => {
@@ -83,6 +85,26 @@ const table = (S) => {
     put(a[0], S);
     console.log(`В прайсе строк с ценой: ${q.rows}, подошло позиций: ${q.hit}`);
     table(S);
+  } else if (cmd === 'base') {
+    const S = js(a[0]),
+      f = a[1] || 'база.xlsx',
+      b = B.fresh(),
+      days = P.num(opt('--days', '')),
+      had = fs.existsSync(f);
+    if (days > 0) b.days = days;
+    if (had) {
+      const r = await B.open(path.basename(f), new Uint8Array(fs.readFileSync(f)), day);
+      B.put(b, r.list);
+      if (r.rates && r.rates.length) b.rates = r.rates;
+    }
+    const hit = B.apply(b, S.items, day),
+      n0 = b.list.length;
+    B.learn(b, S.items, day);
+    S.items.forEach((it) => b.list.some((e) => e.seller === B.OWN && e.price === it.own && P.norm(e.name) === P.norm(it.full)) || B.own(b, it, day));
+    put(a[0], S);
+    if (!had || b.list.length !== n0 || S.items.some((it) => P.priceOf(it) !== null)) fs.writeFileSync(f, B.save(b));
+    table(S);
+    console.log(`Цены из базы: ${hit}. В базе цен: ${b.list.length}, было ${n0}. Файл: ${f}`);
   } else if (cmd === 'pick') {
     const S = js(a[0]),
       it = S.items.find((x) => x.n === +a[1]);
@@ -114,6 +136,14 @@ const table = (S) => {
         if (!(p > 0)) throw new Error('Работа пишется так: --work "Монтаж=150000" или --work "Монтаж=30%"');
         return { name: n.trim(), unit: v.includes('%') ? '%' : 'усл.', qty: 1, price: p };
       });
+    const rf = opt('--rates', '');
+    if (rf) {
+      const r = (await B.open(path.basename(rf), new Uint8Array(fs.readFileSync(rf)), day)).rates;
+      if (!r || !r.some((x) => x.price > 0)) throw new Error('В файле нет расценок с ценой. Нужен лист «Монтаж» со столбцами «Работа», «Ед.», «Цена», «Для чего»');
+      const l = B.labor(S.items, r);
+      S.works = [...l.works, ...(S.works || []).filter((w) => !w.auto)];
+      l.miss.forEach((m) => console.log(`РАБОТА НЕ ПОСЧИТАНА: ${m.n}. ${m.name}: ${m.why}`));
+    }
     if (data) S.co = { ...S.co, ...js(data) };
     put(a[0], S);
     fs.writeFileSync(out, X[cmd === 'offer' ? 'offer' : 'purchase'](S.items, { ...S, date: day, pdf: /\.pdf$/i.test(out) }));

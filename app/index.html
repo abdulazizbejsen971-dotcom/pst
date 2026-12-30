@@ -32,7 +32,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <div class="w" id="msg" role="status" hidden></div>
 
 <style>
-#msg>div{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border-radius:6px;padding:10px 8px 10px 14px;font-size:15px;margin:6px 0 10px}#msg span{flex:1;white-space:pre-line;overflow-wrap:anywhere;padding:3px 0}#msg.bad span{color:var(--warn)}#msg button{border:0;background:none;min-width:36px;min-height:32px;cursor:pointer;color:var(--dim);font-size:20px;line-height:1}#msg button.t{font-size:15px;color:var(--acc)}
+#msg>div{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border-radius:6px;padding:10px 8px 10px 14px;font-size:15px;margin:6px 0 10px}#msg span{flex:1;white-space:pre-line;overflow-wrap:anywhere;padding:3px 0}#msg.bad span{color:var(--warn)}#msg button{border:0;background:none;min-width:36px;min-height:32px;cursor:pointer;color:var(--dim);font-size:20px;line-height:1}#msg button.t{font-size:15px;color:var(--acc)}@media(max-width:600px){#msg>div:has(.t){display:grid;grid-template-columns:minmax(0,1fr) 36px}#msg button.t{grid-row:2;justify-self:start;min-height:40px}}
 #start{max-width:640px;padding-top:7vh;padding-bottom:60px}#start h2{font-size:30px;line-height:1.2;font-weight:600;margin:0 0 22px}
 #drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px dashed var(--dim);border-radius:8px;min-height:168px;padding:20px;text-align:center;cursor:pointer}#drop:hover,#drop.on{border-color:var(--acc);background:var(--soft)}#drop b{font-weight:500;color:var(--acc);font-size:17px}#drop span{color:var(--dim);font-size:14.5px}#drop:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 #start label.l{display:block;margin:26px 0 8px;font-weight:500}#start textarea{min-height:132px;resize:vertical}
@@ -42,7 +42,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
   <label id="drop"><input type="file" id="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt,.pdf,.docx,image/png,image/jpeg,image/webp"><b>Выбрать файл</b><span id="dropHint">Excel, PDF, Word, CSV</span></label>
   <label class="l" for="txt">Или вставить список</label>
   <textarea class="in" id="txt" placeholder="Кабель ВВГнг(А)-LS 3х2,5 100 м&#10;Автомат 1P C16 6кА 4 шт"></textarea>
-  <div class="row" style="margin-top:12px"><button class="b go" id="bTxt">Открыть список</button><button class="t" id="bDemo">Посмотреть пример</button></div>
+  <div class="row" style="margin-top:12px"><button class="b go" id="bTxt">Открыть список</button><button class="t" id="bDemo">Посмотреть пример</button><button class="t" id="bSet0">Настройки</button></div>
 </main>
 
 <style>
@@ -58,7 +58,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
     <div class="row" id="act"><button class="b go" id="bFind" hidden>Найти цены</button><button class="b" id="bStop" hidden>Остановить</button><button class="b go" id="bAsk">Задание на поиск цен</button><button class="b" id="bAns">Вставить цены</button>
       <div class="pop" id="pMore"><button class="b" id="bMore" aria-expanded="false">Ещё</button><div hidden>
         <label class="i" for="fPrice">Загрузить прайс поставщика</label><input type="file" id="fPrice" accept=".xlsx,.xlsm,.csv">
-        <button id="bMail">Письмо поставщику</button><button id="bAsk2">Задание на поиск цен</button><button id="bAns2">Вставить цены</button>
+        <button id="bSet">Настройки<small>База цен и расценки на монтаж</small></button><button id="bMail">Письмо поставщику</button><button id="bAsk2">Задание на поиск цен</button><button id="bAns2">Вставить цены</button>
         <label class="f">Брать у одного поставщика<select class="in" id="fSel"></select></label><label class="f">Город<input class="in" id="fCity"></label></div></div></div></div>
   <div class="w"><div id="prog" hidden><i></i></div><div id="flt" role="group" aria-label="Показать"></div></div>
 <style>
@@ -72,6 +72,8 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .of details{border-top:1px solid var(--line)}.of summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--dim);font-size:15px}
 .ed{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;border-top:1px solid var(--line);padding-top:14px}.ed label{font-size:14px;color:var(--dim)}.ed .in{color:var(--ink);margin-top:4px}.lk{margin-top:8px;font-size:15px}
 #calc{max-width:620px;margin:26px 0 20px auto}#calc h2{font-size:18px;font-weight:600;margin:0 0 6px}.cl{display:flex;align-items:center;gap:12px;min-height:54px;border-top:1px solid var(--line)}.cl b{margin-left:auto;font-weight:500;white-space:nowrap}.cl.big{border-top:2px solid var(--ink);font-weight:600;font-size:20px}.cl.big b{font-weight:600}.pc{display:flex;align-items:center;gap:6px;color:var(--dim)}.pc .in{width:72px;min-height:40px;text-align:right;color:var(--ink)}.cl>label:not(.ck){min-width:74px}.ck{display:flex;align-items:center;gap:9px;min-width:74px;min-height:44px;cursor:pointer}.ck input{width:20px;height:20px;accent-color:var(--acc);margin:0}
+.lb{display:grid;grid-template-columns:minmax(0,1fr) auto 122px;gap:12px;padding:5px 0 5px 29px;font-size:15px;color:var(--dim)}.lb span{overflow-wrap:anywhere}.lb .num{text-align:right;white-space:nowrap}#cL{padding-bottom:0}#cL:not(:empty){padding-bottom:12px}#cL details{padding-left:29px;font-size:15px;color:var(--warn)}#cL summary{cursor:pointer;min-height:40px;display:flex;align-items:center}#cL details div{color:var(--dim);padding:3px 0}
+@media(max-width:520px){.lb{grid-template-columns:minmax(0,1fr) auto;padding-left:0}.lb span:first-child{grid-column:1/-1}#cL details{padding-left:0}}
 .wk{display:grid;grid-template-columns:minmax(0,1fr) 70px 92px 104px 112px 32px;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}.wk .in{min-height:40px;padding:6px 9px}.wk .num{text-align:right}.wk b{font-weight:500;text-align:right;white-space:nowrap}.wk .x{border:0;background:none;min-height:40px;font-size:20px;color:var(--dim);cursor:pointer}
 @media(max-width:860px){.wk{grid-template-columns:64px 88px minmax(0,1fr) 32px}.wk>:first-child{grid-column:1/4}.wk>.x{grid-column:4;grid-row:1}.wk b{grid-column:1/4}.hd{display:none}.ih{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 0 6px}.ih .n,.ih .pr{display:none}.nm{grid-column:1/-1}.r.s{align-self:center}.sel{grid-column:1/-1;width:100%}.of{padding-left:0}.o{grid-template-columns:20px minmax(0,1fr)}.o .d{grid-column:2}.ed{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -80,6 +82,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
   <section id="calc"><h2>Расчёт для заказчика</h2>
     <div class="cl"><span>Материалы</span><b class="num" id="cBuy"></b></div>
     <div class="cl"><label for="cMk">Наценка</label><span class="pc"><input class="in num" id="cMk" inputmode="decimal">%</span><b class="num" id="cMkS"></b></div>
+    <div class="cl" style="flex-wrap:wrap;column-gap:12px;row-gap:0"><label class="ck" style="white-space:nowrap"><input type="checkbox" id="cLab">Монтаж по расценкам</label><button class="t" id="bRates">Расценки</button><b class="num" id="cLabS"></b></div><div id="cL"></div>
     <div id="cW"></div>
     <div class="row"><button class="t" id="bWork">Добавить монтаж или другую работу</button></div>
     <div class="cl"><label class="ck"><input type="checkbox" id="cVatOn">НДС</label><span class="pc" id="cVatP"><input class="in num" id="cVat" inputmode="decimal" aria-label="Ставка НДС, %">%</span><b class="num" id="cVatS"></b></div>
@@ -93,6 +96,15 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--bg);colo
 </style>
 <dialog id="dlg"><h2 id="dH"></h2><p id="dP"></p><textarea class="in" id="dT" aria-labelledby="dH"></textarea><div class="row"><button class="b go" id="dOk"></button><button class="b" id="dNo">Закрыть</button></div></dialog>
 <dialog id="kp"><h2>Коммерческое предложение</h2><p>Пустые поля в файл не попадут. Данные компании сохранятся в этом браузере.</p><form id="kpF" class="fm" autocomplete="on"></form><div class="row ft"><button class="b go" id="kpOk">Скачать</button><button class="b" id="kpNo">Закрыть</button><span class="num" id="kpS"></span></div></dialog>
-<script src="../src/pst.js"></script><script src="../src/files.js"></script><script src="../src/font.js"></script><script src="../src/pdf.js"></script><script src="../src/report.js"></script><script src="demo.js"></script><script src="app.js"></script>
+<style>
+#set{width:min(980px,96vw);height:min(760px,92vh);padding:0}#set[open]{display:flex;flex-direction:column}#set>*{padding:0 22px}#set h2{padding-top:20px}.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);flex:none}.tabs button{border:0;background:none;min-height:44px;padding:0;color:var(--dim);cursor:pointer;font-size:15px;border-bottom:2px solid transparent;margin-bottom:-1px}.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+#sB{flex:1;overflow:auto;padding-top:14px;padding-bottom:14px}#sB p{margin:0 0 12px}.sf{flex:none;padding-top:12px!important;padding-bottom:16px!important;border-top:1px solid var(--line)}.sf .sp{flex:1}
+.ph,.pr1{display:grid;grid-template-columns:minmax(0,1fr) 104px 74px 170px 84px 32px;gap:8px;align-items:center}.rt.ph,.rt.pr1{grid-template-columns:minmax(0,1.1fr) 104px 74px minmax(0,1fr) 32px}.ph{color:var(--dim);font-size:13.5px;padding:6px 0}.pr1{border-top:1px solid var(--line);padding:7px 0}.pr1 .in{min-height:40px;padding:6px 9px;font-size:15px}.pr1 .num{text-align:right}.pr1 .dt{font-size:13.5px;color:var(--dim);white-space:nowrap}.pr1 .dt.y{color:var(--warn)}.pr1 .x{border:0;background:none;min-height:40px;font-size:20px;color:var(--dim);cursor:pointer}
+.so{margin-bottom:6px;color:var(--dim)}.so .ck{color:var(--ink)}.so .in{width:76px;min-height:40px;text-align:right;color:var(--ink)}
+@media(max-width:760px){#set>*{padding-left:16px;padding-right:16px}.ph{display:none!important}.pr1,.rt.pr1{grid-template-columns:104px 70px minmax(0,1fr) 32px;padding:12px 0}.pr1>:first-child{grid-column:1/4}.pr1>.x{grid-column:4;grid-row:1}.pr1 .dt{grid-column:1/-1}.pr1.rt{grid-template-columns:minmax(0,1fr) 92px 32px}.pr1.rt>:first-child{grid-column:1/3}.pr1.rt>.x{grid-column:3}.pr1.rt>:nth-child(4){grid-column:1/3}.sf .sp{display:none}.pr1 .in,.so .in{font-size:16px}}
+</style>
+<dialog id="set" aria-labelledby="sH"><h2 id="sH">Настройки</h2><div class="tabs" role="tablist"><button role="tab" id="tP">База цен</button><button role="tab" id="tR">Расценки на монтаж</button></div><div id="sB"></div>
+<div class="row sf"><button class="b go" id="sOk">Готово</button><label class="b" for="fBase" style="display:inline-flex;align-items:center">Загрузить Excel</label><input type="file" id="fBase" accept=".xlsx,.xlsm,.csv"><button class="b" id="sDl">Скачать Excel</button><span class="sp"></span><span class="dim" id="sM" role="status" style="font-size:14.5px"></span><button class="t" id="sClr"></button></div></dialog>
+<script src="../src/pst.js"></script><script src="../src/files.js"></script><script src="../src/base.js"></script><script src="../src/font.js"></script><script src="../src/pdf.js"></script><script src="../src/report.js"></script><script src="demo.js"></script><script src="app.js"></script>
 </body>
 </html>
