@@ -1,7 +1,9 @@
 name: Сайт
-# Включается один раз: Settings → Pages → Source: GitHub Actions, потом Actions → Сайт → Run workflow
+# Включается один раз: Settings → Pages → Source: GitHub Actions
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: read
   pages: write
